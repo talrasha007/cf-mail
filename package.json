@@ -1,0 +1,51 @@
+{
+  "name": "cf-mail",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.14"
+  },
+  "scripts": {
+    "dev": "npm run build && npm run preview",
+    "build": "astro build",
+    "check": "astro check && svelte-check --tsconfig ./tsconfig.json && tsc -p worker",
+    "test": "node --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "lifecycle": "node scripts/lifecycle.ts",
+    "deploy": "npm run build && wrangler deploy -c wrangler.production.jsonc",
+    "format": "prettier --write src worker shared local scripts tests playwright.config.ts astro.config.mjs",
+    "preview": "wrangler dev -c wrangler.local.jsonc --ip 127.0.0.1 --port 8787 --local"
+  },
+  "dependencies": {
+    "@astrojs/svelte": "^9.1.7",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@lacspace/mail-auth": "^1.1.1",
+    "@lucide/svelte": "1.96.0",
+    "astro": "^7.5.5",
+    "htmlparser2": "^12.0.0",
+    "jose": "^6.3.1",
+    "postal-mime": "^4.3.1",
+    "svelte": "^5.63.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@cloudflare/workers-types": "^5.20261227.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "fflate": "^0.8.4",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "prettier-plugin-svelte": "^4.2.0",
+    "simple-icons": "^16.42.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "5.9",
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "svgo": {
+      "css-what": "^8.1.0",
+      "css-select": "^7.0.0"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+---
+import '@fontsource-variable/inter';
+import '../styles.css';
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <title>CloudMail · 收件箱</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      import { mount } from 'svelte';
+      import Mailbox from '../components/Mailbox.svelte';
+      mount(Mailbox, { target: document.querySelector('#app')! });
+    </script>
+  </body>
+</html>

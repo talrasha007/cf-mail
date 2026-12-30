@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cf-mail",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  // 配置 Access 后填写自己的自定义域名
+  // "routes": [{ "pattern": "mail.example.com", "custom_domain": true }],
+  // 可选，若在控制台管理 Email Routing，保留下一行注释
+  // "addresses": ["hello@example.com"],
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "secrets": { "required": ["ALLOWED_EMAILS"] },
+  "r2_buckets": [{ "binding": "EMAIL", "bucket_name": "email" }],
+  "vars": {
+    "MAIL_DOMAINS": "example.com",
+    "ACCESS_TEAM": "",
+    "ACCESS_AUD": "",
+    "SPAM_SENDERS": "",
+    "SUSPECT_SENDERS": ""
+  }
+  // ALLOWED_EMAILS 通过 --secrets-file 或 wrangler secret put 设置
+}

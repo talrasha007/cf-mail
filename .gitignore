@@ -1,0 +1,12 @@
+node_modules/
+.astro/
+.wrangler/
+dist/
+.env*
+.dev.vars*
+!.dev.vars.example
+playwright-report/
+test-results/
+*.log
+wrangler.production.jsonc
+.secrets.json
