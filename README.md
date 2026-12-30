@@ -62,7 +62,7 @@ node -e "fetch('http://127.0.0.1:8787/cdn-cgi/local/email?from=hi%40sender.examp
 
 | GitHub Secret | 必填 | 内容 |
 | --- | --- | --- |
-| `CLOUDFLARE_ACCOUNT_ID` | 是 | Worker 所属账户 ID |
+| `CLOUDFLARE_ACCOUNT_ID` | 否 | Wrangler 能自动识别唯一可用账户时可省略。若能访问多个账户或令牌无法列出账户，填写 Worker 所属账户 ID |
 | `CLOUDFLARE_API_TOKEN` | 是 | 用于部署的 API 令牌 |
 | `ACCESS_TEAM` | 是 | 例如 `my-team`，只填团队名 |
 | `ACCESS_AUD` | 是 | 上述 Access 应用的 AUD Tag |
