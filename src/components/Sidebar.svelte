@@ -52,7 +52,7 @@
   </button>
 </div>
 <label class="domain">
-  <Globe2 size={17} /><span>{domain}</span><ChevronDown size={16} />
+  <Globe2 size={17} /><span>{domain || '暂无收件域名'}</span><ChevronDown size={16} />
   <select
     aria-label="切换域名"
     value={domain}
@@ -97,7 +97,7 @@
     <strong><ShieldCheck size={18} />{user.demo ? '本地演示' : 'Cloudflare Access'}</strong>
     <p>{user.email} · {user.demo ? '模拟 R2 存储' : '已通过白名单验证'}</p>
     <h3>自动显示远程图片</h3>
-    <p>仅对当前浏览器中 {domain} 收到的正常邮件生效。疑似和垃圾邮件始终需要手动显示。</p>
+    <p>仅对当前浏览器中{domain || '当前域名'}收到的正常邮件生效。疑似和垃圾邮件始终需要手动显示。</p>
     {#each trusted as address (address)}
       <div class="trusted">
         <bdi>{address}</bdi><button

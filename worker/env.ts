@@ -1,7 +1,6 @@
 export interface Env {
   EMAIL: R2Bucket;
   ASSETS: Fetcher;
-  MAIL_DOMAINS: string;
   ACCESS_TEAM: string;
   ACCESS_AUD: string;
   ALLOWED_EMAILS: string;

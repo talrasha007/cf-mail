@@ -1,6 +1,5 @@
 import { decodeWords, type Email } from 'postal-mime';
 import {
-  csv,
   validDomain,
   retention,
   type Summary,
@@ -16,10 +15,18 @@ const MAX_DATE = 9999999999999;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export function domains(env: Env) {
-  const names = csv(env.MAIL_DOMAINS);
-  if (!names.length || !names.every(validDomain)) throw new HttpError(503, '收件域名配置无效');
-  return names;
+export async function listDomains(bucket: R2Bucket): Promise<string[]> {
+  const names = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page: R2Objects = await bucket.list({ delimiter: '/', cursor });
+    for (const prefix of page.delimitedPrefixes) {
+      const domain = prefix.slice(0, -1);
+      if (prefix.endsWith('/') && validDomain(domain)) names.add(domain);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return [...names].sort();
 }
 
 export function mailId(received: number) {
@@ -74,9 +81,10 @@ function describe(object: R2Object, folder: Folder): Mail {
 type Envelope = Pick<ForwardableEmailMessage, 'from' | 'to' | 'headers' | 'raw' | 'setReject'>;
 
 export async function receive(message: Envelope, env: Env, received = Date.now()) {
-  const domain = message.to.slice(message.to.lastIndexOf('@') + 1).toLowerCase();
-  if (message.to.lastIndexOf('@') <= 0 || !domains(env).includes(domain)) {
-    message.setReject('Recipient domain not configured');
+  const at = message.to.lastIndexOf('@');
+  const domain = message.to.slice(at + 1).toLowerCase();
+  if (at <= 0 || !validDomain(domain)) {
+    message.setReject('Invalid recipient domain');
     return;
   }
   const raw = await new Response(message.raw).arrayBuffer();

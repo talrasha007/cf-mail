@@ -1,11 +1,12 @@
-import { folders, type Folder, type Session } from '../shared/mail.ts';
-import { domains, listMail, openMail, toggleImportant, validId } from './storage.ts';
+import { folders, validDomain, type Folder, type Session } from '../shared/mail.ts';
+import { listDomains, listMail, openMail, toggleImportant, validId } from './storage.ts';
 import { type Env, HttpError } from './env.ts';
 
-async function route(request: Request, env: Env, session: Session) {
+async function route(request: Request, env: Env, email: string, demo: boolean) {
   const { pathname, searchParams } = new URL(request.url);
   if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
-  if (request.method === 'GET' && pathname === '/api/session') return Response.json(session);
+  if (request.method === 'GET' && pathname === '/api/session')
+    return Response.json({ email, domains: await listDomains(env.EMAIL), demo } satisfies Session);
   // This is an empty, sandboxed document. Message bytes never enter the response.
   if (request.method === 'GET' && pathname === '/api/reader') {
     return new Response(
@@ -25,7 +26,7 @@ async function route(request: Request, env: Env, session: Session) {
   if (!match) throw new HttpError(404, '接口不存在');
   const [, domain, name, id, move] = match;
   const folder = name as Folder;
-  if (!session.domains.includes(domain) || !folders.includes(folder) || (id && !validId(id)))
+  if (!validDomain(domain) || !folders.includes(folder) || (id && !validId(id)))
     throw new HttpError(400, '域名、文件夹或邮件编号无效');
   if (request.method === 'GET' && !id)
     return Response.json(
@@ -55,7 +56,7 @@ export async function serve(request: Request, env: Env, identity: () => Promise<
   let response: Response;
   try {
     const email = await identity();
-    response = await route(request, env, { email, domains: domains(env), demo });
+    response = await route(request, env, email, demo);
   } catch (error) {
     if (error instanceof HttpError)
       response = Response.json({ error: error.message }, { status: error.status });

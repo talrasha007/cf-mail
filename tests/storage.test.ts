@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { classify } from '../worker/classify.ts';
 import {
   encodeSummary,
+  listDomains,
   listMail,
   mailId,
   receive,
@@ -14,7 +15,7 @@ import { bodyText } from '../shared/mime.ts';
 import { validDomain } from '../shared/mail.ts';
 import type { Env } from '../worker/env.ts';
 
-test('domain and key validation confines mail to configured prefixes', () => {
+test('domain and key validation confines mail to safe prefixes', () => {
   assert.ok(validDomain('mx.xn--fiqs8s.com'));
   for (const name of [
     'example.com/important',
@@ -86,11 +87,22 @@ test('lifecycle commands cover three literal prefixes per domain and never repla
   assert.doesNotMatch(out, /important|lifecycle set|--force/);
 });
 
-test('receive uses the envelope domain, rejects foreign domains, preserves raw bytes and falls back on large mail', async () => {
+test('domain discovery follows R2 pages and ignores invalid prefixes', async () => {
+  const bucket = {
+    list: async ({ delimiter, cursor }: R2ListOptions) => {
+      assert.equal(delimiter, '/');
+      if (!cursor) return { delimitedPrefixes: ['z.test/', '_demo/'], truncated: true, cursor: 'more' };
+      assert.equal(cursor, 'more');
+      return { delimitedPrefixes: ['a.test/', 'bad_domain.test/', 'z.test/'], truncated: false };
+    },
+  } as unknown as R2Bucket;
+  assert.deepEqual(await listDomains(bucket), ['a.test', 'z.test']);
+});
+
+test('receive accepts any valid envelope domain, preserves raw bytes and falls back on large mail', async () => {
   const raw = new Uint8Array(2 * 1024 * 1024 + 1).fill(65);
   let saved: ArrayBuffer | undefined;
   const env = {
-    MAIL_DOMAINS: 'example.com',
     EMAIL: {
       put: async (_: string, data: ArrayBuffer) => {
         saved = data;
@@ -100,7 +112,7 @@ test('receive uses the envelope domain, rejects foreign domains, preserves raw b
   let rejected = false;
   const envelope = {
     from: 'a@other.org',
-    to: 'user@elsewhere.org',
+    to: 'user@elsewhere.org/spam',
     headers: new Headers({ to: 'a@example.com', subject: 'Test' }),
     raw: new Response(raw).body!,
     setReject() {
@@ -110,9 +122,11 @@ test('receive uses the envelope domain, rejects foreign domains, preserves raw b
   await receive(envelope, env);
   assert.ok(rejected);
   assert.equal(saved, undefined);
+  rejected = false;
   envelope.to = 'A@EXAMPLE.COM';
   envelope.headers.set('to', 'user@elsewhere.org');
   const key = await receive(envelope, env);
+  assert.equal(rejected, false);
   assert.match(key!, /^example\.com\/inbox\/[a-f0-9-]+\.eml$/);
   assert.deepEqual(new Uint8Array(saved!), raw);
 });

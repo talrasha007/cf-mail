@@ -113,19 +113,28 @@
     loading = true;
     problem = '';
     notice = undefined;
-    if (newDomain) {
-      drawer = false;
-      pages = {};
-      selected = undefined;
-      domain = newDomain;
-      trusted = readPreferences(preferenceKey);
-      folder = 'inbox';
-      reading = false;
-      query = '';
-      filter = '全部邮件';
-      seen = {};
-    }
     try {
+      if (newDomain === undefined) {
+        const session = await api.session();
+        const preferred = session.email.split('@')[1];
+        if (!session.domains.includes(domain) || session.email !== user?.email) {
+          newDomain = session.domains.includes(preferred) ? preferred : (session.domains[0] ?? '');
+        }
+        user = session;
+      }
+      if (newDomain !== undefined) {
+        drawer = false;
+        pages = {};
+        selected = undefined;
+        domain = newDomain;
+        trusted = domain ? readPreferences(preferenceKey) : [];
+        folder = 'inbox';
+        reading = false;
+        query = '';
+        filter = '全部邮件';
+        seen = {};
+      }
+      if (!domain) return;
       const entries = await Promise.all(
         folders.map(async (f) => [f, await api.list(domain, f)] as const),
       );
@@ -230,13 +239,7 @@
   }
 
   onMount(() => {
-    api
-      .session()
-      .then((s) => {
-        user = s;
-        return refresh(s.domains[0]);
-      })
-      .catch((error) => (problem = api.errorMessage(error)));
+    void refresh();
     function sync(event: StorageEvent) {
       if (!event.key || event.key === preferenceKey) trusted = readPreferences(preferenceKey);
     }
@@ -268,7 +271,7 @@
         {pages}
         {trusted}
         {trust}
-        disabled={loading || moving}
+        disabled={loading || moving || !domain}
         switchDomain={(d) => refresh(d)}
         choose={(f) => choose(f)}
         close={() => (drawer = false)}
@@ -355,6 +358,7 @@
         {:else}
           <div class="empty">
             {#if loading}<LoaderCircle class="spin" size={24} />正在加载
+            {:else if !domain}<Inbox size={32} />收到第一封邮件后，请刷新邮箱
             {:else}<Inbox size={32} />{query || filter !== '全部邮件'
                 ? '未找到匹配的邮件'
                 : '暂无邮件'}{/if}

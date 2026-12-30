@@ -118,7 +118,10 @@ test('Wrangler SMTP event, untrusted HTML, origin enforcement and retention', as
       })
     ).status(),
   ).toBe(403);
-  expect((await request.get('/api/mail/unconfigured.test/spam')).status()).toBe(400);
+  expect(await (await request.get('/api/mail/unconfigured.test/spam')).json()).toEqual({
+    messages: [],
+  });
+  expect((await request.get('/api/mail/bad_domain.test/spam')).status()).toBe(400);
   expect((await request.get(base + '/other')).status()).toBe(400);
   expect((await request.get(base + '/spam/bad-id')).status()).toBe(400);
   const external: string[] = [];
@@ -142,6 +145,43 @@ test('Wrangler SMTP event, untrusted HTML, origin enforcement and retention', as
   expect(important.expires).toBeNull();
   expect((await request.get(path)).status()).toBe(404);
   expect(await (await request.get(base + '/important/' + important.id)).text()).toBe(body);
+});
+
+test('empty mailbox discovers a newly routed domain on refresh', async ({ page, request }) => {
+  const domain = 'new-' + crypto.randomUUID() + '.example';
+  const mailRequests: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/api/mail/')) mailRequests.push(r.url());
+  });
+  await page.route(
+    '**/api/session',
+    (route) => route.fulfill({ json: { email: 'alex@lumen.studio', domains: [], demo: true } }),
+    { times: 1 },
+  );
+  await page.goto('/');
+  await expect(page.getByText('收到第一封邮件后，请刷新邮箱')).toBeVisible();
+  await expect(page.getByLabel('切换域名')).toBeDisabled();
+  expect(mailRequests).toEqual([]);
+  const response = await request.post(
+    '/cdn-cgi/local/email?from=demo%40sender.example&to=hello%40' + domain,
+    {
+      data: [
+        'Message-ID: <test@' + domain + '>',
+        'From: demo@sender.example',
+        'To: fake@lumen.studio',
+        'Subject: First incoming message',
+        '',
+        'Delivered to ' + domain,
+      ].join('\r\n'),
+    },
+  );
+  expect(response.ok()).toBeTruthy();
+  await page.getByLabel('刷新邮件').click();
+  await page.getByLabel('切换域名').selectOption(domain);
+  await expect(page.locator('.body-text')).toContainText('Delivered to ' + domain);
+  await page.getByLabel('刷新邮件').click();
+  await expect(page.getByLabel('切换域名')).toBeEnabled();
+  await expect(page.getByLabel('切换域名')).toHaveValue(domain);
 });
 
 test('cursor pagination and concurrent important requests keep a single copy', async ({

@@ -8,7 +8,6 @@
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
   "r2_buckets": [{ "binding": "EMAIL", "bucket_name": "cf-mail-local-only" }],
   "vars": {
-    "MAIL_DOMAINS": "lumen.studio,example.com",
     "SPAM_SENDERS": "offers@promo.example",
     "SUSPECT_SENDERS": "verify@secure.example"
   }

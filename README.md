@@ -6,7 +6,7 @@
 
 [查看手机阅读页](docs/mobile.png) · [查看 HTML 图片示例](docs/images.png)
 
-这是共享收件箱。**白名单内的账号可以查看所有已配置域名下的全部收件地址，也能移动其中的邮件**。白名单限制登录者，不限制发件人。当前版本只收件，不发信、不自动转发。
+这是共享收件箱。**所有白名单账号都能查看和移动 `email` 桶内所有域名的归档邮件，包括已停用路由的历史邮件**。建议使用专用桶。白名单限制登录者，不限制发件人。当前版本只收件，不发信、不自动转发。
 
 ## 本地体验
 
@@ -49,7 +49,36 @@ HTML 正文在禁用脚本的沙箱中按允许列表重建，保留基础排版
 node -e "fetch('http://127.0.0.1:8787/cdn-cgi/local/email?from=hi%40sender.example&to=alex%40lumen.studio',{method:'POST',body:'From: hi@sender.example\r\nTo: alex@lumen.studio\r\nMessage-ID: <'+crypto.randomUUID()+'@sender.example>\r\nSubject: Test message\r\nX-Spam-Score: 6\r\n\r\nHello world'}).then(async r=>console.log(r.status,await r.text()))"
 ```
 
-## 生产接入
+## 用 GitHub Actions 部署到 Cloudflare
+
+[Deploy CloudMail](.github/workflows/deploy.yml) 在推送到 `main` 时执行，也可以在 GitHub 的 Actions → Deploy CloudMail → Run workflow 选择 `main` 手动运行。它用 Node.js 24 安装锁定的依赖，执行类型检查、单元测试和 Astro 构建，最后用项目内的 Wrangler 一起发布 `cf-mail` Worker 和静态资源。
+
+### 首次部署
+
+1. 先在 Cloudflare 创建私有 R2 桶 `email`，按下方「配置 R2 保留策略」为每个收件域名配置三条过期规则。为阅读站点的所有路径配置 Access 自托管应用和 Allow 策略，记录团队名与 AUD。
+2. 在 GitHub 仓库的 **Settings → Secrets and variables → Actions → New repository secret** 中填写下表。建议从 Cloudflare 的 [Edit Cloudflare Workers 令牌模板](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) 创建令牌，限定目标账户，允许部署 Worker 和绑定 R2。
+3. 推送到 `main` 或手动运行工作流。**只更新 Secrets 不会触发发布**。工作流默认关闭 workers.dev 和预览链接。首次部署后，在 **Workers & Pages → cf-mail → Settings → Domains & Routes** 添加受 Access 保护的[网页自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)。选择专用主机名，避免与现有网站冲突。
+4. 部署成功后，分别进入各收件域名的 **Email Routing → Routing Rules**，启用收件并核对 MX、TXT 记录。为具体地址或 Catch-all 选择 **Send to a Worker → cf-mail**。已有的启用地址规则优先于 Catch-all。参考 [Cloudflare 路由规则](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/)。
+
+| GitHub Secret | 必填 | 内容 |
+| --- | --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | 是 | Worker 所属账户 ID |
+| `CLOUDFLARE_API_TOKEN` | 是 | 用于部署的 API 令牌 |
+| `ACCESS_TEAM` | 是 | 例如 `my-team`，只填团队名 |
+| `ACCESS_AUD` | 是 | 上述 Access 应用的 AUD Tag |
+| `ALLOWED_EMAILS` | 是 | 登录白名单，用英文逗号分隔完整地址 |
+
+### 日后调整收件范围
+
+在 Cloudflare 的 Email Routing 中添加或停用地址或域名的路由即可，无需修改 GitHub Secrets 或重新部署。新域名仍需单独设置三条 R2 生命周期规则，否则邮件不会自动过期。
+
+打开邮箱或点击「刷新邮件」时，应用从 R2 的顶层前缀获取域名列表。新域名收到第一封邮件后就会出现。停用路由只影响新邮件，只要桶里还有该域名的历史邮件，界面就会保留它。
+
+工作流不写 Wrangler 的 `addresses` 和 `routes`，也不修改 MX、Access 策略或 R2 生命周期。它将 `ACCESS_TEAM`、`ACCESS_AUD` 和 `ALLOWED_EMAILS` 作为 Worker Secrets 随版本上传。可选的 `SPAM_SENDERS` 和 `SUSPECT_SENDERS` 可在 Worker 控制台配置，工作流保留这些变量。
+
+## 手动部署与 Cloudflare 配置
+
+使用 GitHub Actions 时，无需在本地创建生产配置或密钥文件。以下步骤也说明 Access、存储和路由的具体配置。
 
 ### 1. 规划域名与权限
 
@@ -59,7 +88,6 @@ node -e "fetch('http://127.0.0.1:8787/cdn-cgi/local/email?from=hi%40sender.examp
 
 | 参数 | 示例 | 用途 |
 | --- | --- | --- |
-| `MAIL_DOMAINS` | `example.com,example.net` | 接收的完整域名，多个用英文逗号分隔，子域名单独列出，国际化域名使用 Punycode |
 | `ACCESS_TEAM` | `my-team` | 对应 `https://my-team.cloudflareaccess.com`，只填团队名 |
 | `ACCESS_AUD` | 应用的 AUD Tag | 校验令牌的目标应用 |
 | `SPAM_SENDERS` | `junk@example.org,@spam.example` | 可选，按信封发件人或精确域名判为垃圾 |
@@ -112,14 +140,14 @@ npx wrangler deploy -c wrangler.production.jsonc --secrets-file .secrets.json
 - **控制台管理**。在 Email Routing 创建指定地址或 Catch-all，动作选择 **Send to a Worker**，目标选择 `cf-mail`。可先用单个测试地址验收。参考 [Email Routing 规则](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/)。
 - **Wrangler 管理**。已启用 Email Routing 后，在生产配置顶层添加 `"addresses": ["hello@example.com"]`，再次部署。根域名全收可用 `"*@example.com"`，子域名使用具体收件地址。部署时会同步由它管理的路由，详见 [Wrangler addresses](https://developers.cloudflare.com/workers/wrangler/configuration/#top-level-only-keys)。
 
-`MAIL_DOMAINS` 是 Worker 的收件范围，不能单独创建 SMTP 路由。程序只处理 [Cloudflare 实际传给 email() 的来信](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/)，上游拒收的邮件无法归档。分域依据是 SMTP 信封 `message.to`，不采用邮件正文里的 `To` 头。
+程序只处理 [Cloudflare 实际传给 email() 的来信](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/)，上游拒收的邮件无法归档。分域依据是 SMTP 信封 `message.to`，不采用邮件正文里的 `To` 头。
 
 ### 4. 验收
 
 1. 用白名单账号和非白名单账号分别访问站点和 `/api/session`，确认只有授权账号能读到会话。
 2. 向已配置的收件地址投递测试邮件，核对 R2 键、正文、附件和原文。可用主题 `[spam] test` 测试疑似分类。
 3. 标记重要后刷新，确认 `important/` 中能读到原文、原分类中不再显示。取消重要，再检查原分类与保留时间。
-4. 新增域名时同步更新 `MAIL_DOMAINS`、Email Routing 和该域名的三条 R2 规则。
+4. 为新域名设置三条 R2 规则和 Email Routing，投递一封邮件，点击「刷新邮件」确认能切换到新域名。
 
 ## 分类与存储边界
 

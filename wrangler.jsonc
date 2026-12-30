@@ -13,7 +13,6 @@
   "secrets": { "required": ["ALLOWED_EMAILS"] },
   "r2_buckets": [{ "binding": "EMAIL", "bucket_name": "email" }],
   "vars": {
-    "MAIL_DOMAINS": "example.com",
     "ACCESS_TEAM": "",
     "ACCESS_AUD": "",
     "SPAM_SENDERS": "",
