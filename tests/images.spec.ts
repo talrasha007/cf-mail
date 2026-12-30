@@ -87,6 +87,10 @@ test('HTML is isolated, CID loads locally and only approved image URLs are reque
   const frame = page.frameLocator('iframe');
   await expect(page.getByText('已拦截 1 张远程图片')).toBeVisible();
   await expect(frame.locator('td')).toHaveCSS('color', 'rgb(32, 64, 96)');
+  await page.getByLabel('切换到深色模式').click();
+  await expect(frame.locator('td')).toHaveCSS('color', 'rgb(208, 219, 235)');
+  await page.getByLabel('切换到浅色模式').click();
+  await expect(frame.locator('td')).toHaveCSS('color', 'rgb(32, 64, 96)');
   await expect(
     frame.locator('script,iframe,form,svg,link,style:not(head > style),[onerror],[srcset],[ping]'),
   ).toHaveCount(0);
@@ -96,6 +100,9 @@ test('HTML is isolated, CID loads locally and only approved image URLs are reque
   await expect(image).not.toHaveAttribute('src', /.+/);
   expect(calls).toEqual([]);
   await page.getByRole('button', { name: '显示图片', exact: true }).click();
+  await expect(image).toHaveJSProperty('naturalWidth', 1);
+  await page.getByLabel('切换到深色模式').click();
+  await expect(frame.locator('td')).toHaveCSS('color', 'rgb(208, 219, 235)');
   await expect(image).toHaveJSProperty('naturalWidth', 1);
   expect(calls).toEqual([tag]);
   await page.getByRole('button', { name: '隐藏图片', exact: true }).click();

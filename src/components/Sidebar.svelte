@@ -3,13 +3,17 @@
     ChevronDown,
     Globe2,
     Inbox,
+    Monitor,
+    Moon,
     Settings2,
     ShieldCheck,
     ShieldQuestion,
     Star,
+    Sun,
     Trash2,
     X,
   } from '@lucide/svelte';
+  import { theme } from '../theme.svelte.ts';
   import {
     folders,
     labels,
@@ -42,6 +46,11 @@
     disabled: boolean;
   } = $props();
   const icons = { inbox: Inbox, important: Star, suspect: ShieldQuestion, spam: Trash2 };
+  const themes = [
+    { value: 'system', label: '跟随系统', Icon: Monitor },
+    { value: 'light', label: '浅色', Icon: Sun },
+    { value: 'dark', label: '深色', Icon: Moon },
+  ] as const;
   let settings: HTMLDialogElement;
 </script>
 
@@ -96,6 +105,14 @@
   <div class="settings-body">
     <strong><ShieldCheck size={18} />{user.demo ? '本地演示' : 'Cloudflare Access'}</strong>
     <p>{user.email} · {user.demo ? '模拟 R2 存储' : '已通过白名单验证'}</p>
+    <h3 id="appearance">外观</h3>
+    <div class="themes" role="group" aria-labelledby="appearance">
+      {#each themes as { value, label, Icon }}
+        <button aria-pressed={theme.preference === value} onclick={() => theme.select(value)}>
+          <Icon size={16} />{label}
+        </button>
+      {/each}
+    </div>
     <h3>自动显示远程图片</h3>
     <p>仅对当前浏览器中{domain || '当前域名'}收到的正常邮件生效。疑似和垃圾邮件始终需要手动显示。</p>
     {#each trusted as address (address)}

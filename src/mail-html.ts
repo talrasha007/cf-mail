@@ -160,6 +160,9 @@ export function renderHtml(doc: Document, html: string, files: InlineFile[], dem
   }
   return {
     count: remote.length,
+    setDark(dark: boolean) {
+      doc.documentElement.classList.toggle('dark', dark);
+    },
     show(allowed: boolean) {
       for (const { element, url } of remote) {
         if (!allowed) element.removeAttribute('src');

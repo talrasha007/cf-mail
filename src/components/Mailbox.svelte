@@ -6,9 +6,11 @@
     ListFilter,
     LoaderCircle,
     Menu,
+    Moon,
     Paperclip,
     RefreshCw,
     Search,
+    Sun,
     X,
   } from '@lucide/svelte';
   import {
@@ -20,11 +22,17 @@
     type Session,
   } from '../../shared/mail.ts';
   import * as api from '../api.ts';
+  import { theme } from '../theme.svelte.ts';
   import { dateText } from '../format.ts';
   import { imagePreferenceKey, readPreferences } from '../image-preferences.ts';
   import Avatar from './Avatar.svelte';
   import Sidebar from './Sidebar.svelte';
   import Reader from './Reader.svelte';
+
+  const switchLabel = $derived(theme.dark ? '切换到浅色模式' : '切换到深色模式');
+  $effect(() => {
+    document.documentElement.dataset.theme = theme.preference;
+  });
 
   let user = $state<Session>();
   let domain = $state('');
@@ -254,6 +262,7 @@
 <svelte:head><title>{labels[folder]} · CloudMail</title></svelte:head>
 <svelte:window
   onkeydown={keys}
+  onstorage={theme.sync}
   onclick={(e) => {
     if (!(e.target as Element)?.closest('.filter-wrap')) filtersOpen = false;
   }}
@@ -284,6 +293,14 @@
         </button>
         <h1>{labels[folder]}</h1>
         <div class="spacer"></div>
+        <button
+          class="icon"
+          aria-label={switchLabel}
+          title={switchLabel}
+          onclick={() => theme.select(theme.dark ? 'light' : 'dark')}
+        >
+          {#if theme.dark}<Sun size={18} />{:else}<Moon size={18} />{/if}
+        </button>
         <button
           class="icon"
           aria-label="刷新邮件"

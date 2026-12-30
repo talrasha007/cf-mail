@@ -1,4 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 260" fill="none">
+ <style>
+  @media (prefers-color-scheme: dark) {
+   #air stop { stop-color: #213e68 }
+   #air stop:last-child { stop-color: #1b3052 }
+   #haze stop { stop-color: #28446d }
+   #haze stop:last-child { stop-color: #192d49 }
+   #front stop { stop-color: #203657 }
+   #front stop:last-child { stop-color: #162337 }
+   #wing stop { stop-color: #8dbbff }
+   #wing stop:last-child { stop-color: #4788ff }
+   .moon { fill: #b5d1fa; opacity: .85 }
+   .clouds { fill: #496899 }
+   .hills { fill: #304e79 }
+   .mist { fill: #233e63 }
+  }
+ </style>
  <defs>
   <linearGradient id="air" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#dfedff" stop-opacity="0"/><stop offset=".69" stop-color="#dfedff"/><stop offset="1" stop-color="#edf5ff"/></linearGradient>
   <linearGradient id="haze" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#bad6ff"/><stop offset="1" stop-color="#f7faff"/></linearGradient>
@@ -6,11 +22,11 @@
   <linearGradient id="wing" x1="0" y1="1" x2="1" y2=".2"><stop stop-color="#5d94ff"/><stop offset="1" stop-color="#3174f7"/></linearGradient>
  </defs>
  <path fill="url(#air)" d="M0 0h268v260H0z"/>
- <circle cx="202" cy="108" r="29" fill="#fff" opacity=".65"/>
- <path d="M-10 111c12-28 45-28 55-5 13-4 24 2 27 11 14-1 19 4 21 9H-10zM212 79q2-7 13-6c3-14 24-16 30-2q9-1 14 8" fill="white" opacity=".76"/>
- <path d="M-10 181q22-50 57-17l34-21q9-5 17 1l30 16 57-36q14-10 27 2l17 12 39-22v139H0Z" fill="#d1e5ff"/>
+ <circle class="moon" cx="202" cy="108" r="29" fill="#fff" opacity=".65"/>
+ <path class="clouds" d="M-10 111c12-28 45-28 55-5 13-4 24 2 27 11 14-1 19 4 21 9H-10zM212 79q2-7 13-6c3-14 24-16 30-2q9-1 14 8" fill="white" opacity=".76"/>
+ <path class="hills" d="M-10 181q22-50 57-17l34-21q9-5 17 1l30 16 57-36q14-10 27 2l17 12 39-22v139H0Z" fill="#d1e5ff"/>
  <path d="m0 148 53-16q7-2 18 5l92 53 38-25q8-5 20-3l55-22v120H0" fill="url(#haze)"/>
- <path d="M0 173q19-8 47-1c37-38 84-13 96 18q23-12 39-6 14-25 44-19 10-28 47-29v124H0" fill="#eaf3ff"/>
+ <path class="mist" d="M0 173q19-8 47-1c37-38 84-13 96 18q23-12 39-6 14-25 44-19 10-28 47-29v124H0" fill="#eaf3ff"/>
  <path d="M-6 193q42-9 56 23 28-9 42 5 19-19 39-11c20-35 57-28 74-7q16-8 27-2 11-21 44-18v77H-6" fill="url(#front)"/>
  <path d="M-10 151c29-32 93 9 109-27 8-20-28-24-24 0 4 24 53 4 75-33" stroke="#80affc" stroke-width="1.65" stroke-linecap="round" stroke-dasharray="4 6"/>
  <path d="m121 65 73-28-42 57-8-20z" fill="#89baff"/>

@@ -53,8 +53,8 @@
     border-radius: 50%;
     font-size: 16px;
     font-weight: 600;
-    color: #3b63d4;
-    background: #e0eaff;
+    color: light-dark(#3b63d4, #9dbdff);
+    background: light-dark(#e0eaff, #223e67);
   }
   .large {
     width: 43px;
@@ -62,27 +62,27 @@
     font-size: 18px;
   }
   [data-color='1'] {
-    background: #ffead8;
-    color: #ae5c2d;
+    background: light-dark(#ffead8, #4f3023);
+    color: light-dark(#ae5c2d, #ffc193);
   }
   [data-color='2'] {
-    background: #e8e3ff;
-    color: #6d51c5;
+    background: light-dark(#e8e3ff, #392f5c);
+    color: light-dark(#6d51c5, #c4afff);
   }
   [data-color='3'] {
-    background: #fbe1e8;
-    color: #c54e70;
+    background: light-dark(#fbe1e8, #50283e);
+    color: light-dark(#c54e70, #ffa8c2);
   }
   [data-color='4'] {
-    background: #d9f5ee;
-    color: #23866c;
+    background: light-dark(#d9f5ee, #193e40);
+    color: light-dark(#23866c, #83e4ce);
   }
   [data-color='5'] {
-    background: #fff0ce;
-    color: #a97618;
+    background: light-dark(#fff0ce, #48391e);
+    color: light-dark(#a97618, #f9d080);
   }
   .logo {
-    background: #20242c;
+    background: light-dark(#20242c, #293448);
   }
   img {
     filter: brightness(0) invert(1);
@@ -92,7 +92,7 @@
     height: 25px;
   }
   [data-host='cloudflare.com'] {
-    background: #fff1e3;
+    background: light-dark(#fff1e3, #432f23);
   }
   [data-host='cloudflare.com'] img {
     filter: brightness(0) saturate(100%) invert(55%) sepia(90%) saturate(2080%) hue-rotate(351deg)
@@ -104,7 +104,7 @@
     background: #6269e8;
   }
   [data-host='vercel.com'] {
-    background: #111;
+    background: light-dark(#111, #293448);
   }
   [data-host='vercel.com'] img {
     width: 19px;

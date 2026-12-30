@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import { ImageOff, Image as Picture } from '@lucide/svelte';
   import { renderHtml, type InlineFile } from '../mail-html.ts';
+  import { theme } from '../theme.svelte.ts';
 
   let {
     html,
@@ -57,6 +58,7 @@
     }
   }
 
+  $effect(() => rendered?.setDark(theme.dark));
   $effect(() => rendered?.show(show));
 </script>
 
@@ -118,10 +120,10 @@
   }
   .images {
     padding: 15px 17px;
-    border: 1px solid #dae6fc;
+    border: 1px solid light-dark(#dae6fc, #314a6c);
     border-radius: 10px;
-    background: #f3f7ff;
-    color: #324768;
+    background: light-dark(#f3f7ff, #172942);
+    color: light-dark(#324768, #d2e4ff);
     margin: 12px 0 22px;
     font-size: 13px;
   }
@@ -137,20 +139,20 @@
     font-weight: 550;
   }
   .status :global(svg) {
-    color: #376fda;
+    color: var(--blue);
   }
   p {
     margin: 7px 0 12px;
     line-height: 1.7;
     font-size: 12.5px;
-    color: #55657c;
+    color: light-dark(#55657c, #b5c5da);
   }
   .actions {
     gap: 6px 15px;
   }
   .actions button {
     min-height: 32px;
-    color: #205bce;
+    color: light-dark(#205bce, #93bcff);
     font-weight: 500;
     font-size: 13px;
   }

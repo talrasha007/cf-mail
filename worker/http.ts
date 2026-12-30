@@ -17,6 +17,11 @@ async function route(request: Request, env: Env, email: string, demo: boolean) {
         img{height:auto!important;vertical-align:middle}
         img:not([src]){display:none!important}
         a{color:#2563db}
+        html.dark{color-scheme:dark;background:#101827}
+        .dark body{color:#d0dbeb}
+        .dark body *{color:inherit!important;background-color:transparent!important;border-color:#435169!important}
+        .dark body a{color:#90baff!important}
+        .dark body mark{background-color:#624b24!important}
         pre{white-space:pre-wrap}body>:first-child{margin-top:0}body>:last-child{margin-bottom:0}
       </style></head><body></body></html>`,
       { headers: { 'Content-Type': 'text/html; charset=utf-8' } },

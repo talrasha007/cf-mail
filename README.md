@@ -6,9 +6,12 @@
 
 CloudMail is a shared, receive-only inbox for multiple domains. Cloudflare Email Routing delivers messages to a single Worker's `email()` handler. The Worker stores the original MIME message and a summary in a private R2 bucket named `email`. Its `fetch()` handler verifies Cloudflare Access before serving the API and the Astro + Svelte web interface. The interface is in Chinese.
 
-![Desktop inbox with sample messages](docs/inbox.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/inbox-dark.png">
+  <img src="docs/inbox.png" alt="Desktop inbox with sample messages">
+</picture>
 
-[Mobile reader](docs/mobile.png) · [HTML email with images](docs/images.png)
+[Light mode](docs/inbox.png) · [Dark mode](docs/inbox-dark.png) · [Mobile reader](docs/mobile.png) · [HTML email with images](docs/images.png)
 
 **Everyone on the sign-in allowlist can read and move mail across all domains in the bucket**, including messages from domains whose routing rules have been disabled. Use a dedicated bucket. The allowlist controls who can sign in. It places no restrictions on senders. CloudMail does not send or automatically forward mail.
 
@@ -28,6 +31,12 @@ Open the [local inbox](http://127.0.0.1:8787/). The first visit populates a loca
 - Press `/` to focus search and use the up and down arrows to switch messages. Select the recipient to see delivery details. Select the star to move a message to Important (重要邮件). On mobile, open the top-left menu to switch domains or folders.
 - The browser stores read status separately for each account and domain. Messages appear newest first, up to 50 per page. A `+` next to a count means more pages are available. Search checks the sender, recipient, subject and preview of loaded messages. Load older messages to extend the search.
 - Switch between HTML and plain text. Select an attachment to download it or use the toolbar to save the entire `.eml` file. Treat unfamiliar attachments and raw messages with caution.
+
+### Appearance
+
+CloudMail follows your system color scheme by default. Select the moon or sun above the message list to switch between dark and light mode. To restore automatic switching, open **邮箱设置 → 外观** (Settings → Appearance) and select **跟随系统** (System). The browser saves your choice and syncs it across tabs on the same site.
+
+Dark mode adjusts text and background colors in HTML messages while preserving image colors. Switching themes leaves remote image permissions and the original message intact. Return to light mode to see the sender's colors allowed by the HTML filter.
 
 ### Images and privacy
 

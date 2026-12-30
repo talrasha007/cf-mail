@@ -1,25 +1,33 @@
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
 :root {
+  color-scheme: light dark;
+  --surface: light-dark(#fff, #101827);
   font-family:
     'Inter Variable', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui,
     sans-serif;
-  --ink: #172238;
-  --body: #344158;
-  --gray: #728096;
-  --dim: #8995a8;
-  --line: #e6ebf2;
-  --blue: #2867ed;
-  --tint: #eef5ff;
-  --panel: #f6f9fe;
+  --ink: light-dark(#172238, #e7eefb);
+  --body: light-dark(#344158, #c6d2e4);
+  --gray: light-dark(#728096, #a2b1c6);
+  --dim: light-dark(#8995a8, #97a7bf);
+  --line: light-dark(#e6ebf2, #29374d);
+  --blue: light-dark(#2867ed, #86b4ff);
+  --tint: light-dark(#eef5ff, #1d3556);
+  --panel: light-dark(#f6f9fe, #121d2e);
   --pad: clamp(28px, 3vw, 54px);
   color: var(--ink);
   font-size: 14px;
-  background: white;
+  background: var(--surface);
   -webkit-font-smoothing: antialiased;
 }
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: #d6deea transparent;
+  scrollbar-color: light-dark(#d6deea, #3c4c65) transparent;
 }
 body,
 h1,
@@ -81,7 +89,7 @@ svg {
   flex: 1;
 }
 .icon {
-  color: #56657a;
+  color: light-dark(#56657a, #b5c5da);
   width: 34px;
   height: 34px;
   border-radius: 8px;
@@ -95,7 +103,7 @@ svg {
 }
 .icon:not(:disabled):hover,
 .tool:not(:disabled):hover {
-  background: #edf2fa;
+  background: light-dark(#edf2fa, #24354d);
   color: var(--blue);
 }
 .mobile,
@@ -136,7 +144,7 @@ aside {
   font-size: 21px;
   letter-spacing: -0.85px;
   font-weight: 725;
-  color: #15264a;
+  color: light-dark(#15264a, #f0f5ff);
 }
 .brand img {
   filter: drop-shadow(0 3px 5px #327cff1c);
@@ -146,15 +154,15 @@ aside {
   display: flex;
   gap: 10px;
   align-items: center;
-  border: 1px solid #dce4f0;
-  background: white;
+  border: 1px solid light-dark(#dce4f0, #34445d);
+  background: var(--surface);
   margin: 0 17px;
   padding: 0 12px;
   min-height: 42px;
   border-radius: 10px;
   font-weight: 550;
   box-shadow: 0 2px 3px #263e6310;
-  color: #293955;
+  color: light-dark(#293955, #dce6f7);
 }
 .domain span {
   flex: 1;
@@ -163,7 +171,7 @@ aside {
   text-overflow: ellipsis;
 }
 .domain svg {
-  color: #647793;
+  color: light-dark(#647793, #9db1cf);
 }
 .domain select {
   position: absolute;
@@ -174,7 +182,7 @@ aside {
 }
 .domain:hover,
 .domain:focus-within {
-  border-color: #95b8fe;
+  border-color: light-dark(#95b8fe, #608acc);
 }
 nav {
   padding: 30px 14px 0;
@@ -195,17 +203,17 @@ nav button {
   margin: 2px 0;
   font-size: 14px;
   font-weight: 500;
-  color: #47556c;
+  color: light-dark(#47556c, #c3cfe1);
 }
 nav button svg {
-  color: #65748d;
+  color: light-dark(#65748d, #a0b3d0);
 }
 nav button:not(:disabled):hover {
-  background: #eaf0fb;
+  background: light-dark(#eaf0fb, #1d2b41);
 }
 nav .active,
 nav .active:hover {
-  background: #e2edff;
+  background: light-dark(#e2edff, #203b61);
   color: var(--blue);
   font-weight: 600;
 }
@@ -217,7 +225,7 @@ nav .active svg {
   margin-left: auto;
   font-size: 13px;
   font-weight: 500;
-  color: #7a889e;
+  color: light-dark(#7a889e, #9eafc9);
   font-variant-numeric: tabular-nums;
 }
 .active .count {
@@ -234,8 +242,8 @@ nav .active svg {
   gap: 10px;
   align-items: center;
   padding: 19px 15px 19px 21px;
-  border-top: 1px solid #e3eaf5;
-  background: #f4f8ff;
+  border-top: 1px solid light-dark(#e3eaf5, #29374d);
+  background: light-dark(#f4f8ff, #162337);
 }
 .profile-avatar {
   display: grid;
@@ -303,8 +311,8 @@ h1 {
   top: calc(100% + 4px);
   padding: 5px;
   width: 144px;
-  background: white;
-  box-shadow: 0 6px 22px #1b29411c;
+  background: var(--surface);
+  box-shadow: 0 6px 22px light-dark(#1b29411c, #00000055);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -329,8 +337,8 @@ h1 {
   min-height: 38px;
   margin: 0 21px 18px;
   padding: 0 12px;
-  background: #f5f7fa;
-  border: 1px solid #e8edf3;
+  background: light-dark(#f5f7fa, #1a2639);
+  border: 1px solid light-dark(#e8edf3, #29374d);
   border-radius: 9px;
   color: var(--dim);
 }
@@ -343,18 +351,18 @@ h1 {
   height: 100%;
 }
 .search input::placeholder {
-  color: #8b96a9;
+  color: light-dark(#8b96a9, #99aac2);
 }
 .search:focus-within {
-  border-color: #90b4ff;
-  background: white;
-  box-shadow: 0 0 0 3px #2867ed12;
+  border-color: light-dark(#90b4ff, #639af5);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px light-dark(#2867ed12, #679eff24);
 }
 kbd {
   font-family: inherit;
   font-size: 12px;
-  background: white;
-  border: 1px solid #dfe5ed;
+  background: var(--surface);
+  border: 1px solid light-dark(#dfe5ed, #34445d);
   border-radius: 4px;
   padding: 1px 6px;
 }
@@ -382,7 +390,7 @@ kbd {
   width: 100%;
   padding: 19px 21px 18px 23px;
   align-items: flex-start;
-  border-bottom: 1px solid #edf0f5;
+  border-bottom: 1px solid light-dark(#edf0f5, #243248);
   line-height: 1.5;
 }
 .row-main {
@@ -422,17 +430,17 @@ kbd {
   font-size: 14px;
 }
 .preview {
-  color: #718097;
+  color: light-dark(#718097, #a2b1c6);
   font-size: 13px;
 }
 .row.unread .subject,
 .row.unread b {
   font-weight: 630;
-  color: #131f35;
+  color: light-dark(#131f35, #f7faff);
 }
 .row.unread:before {
   content: '';
-  background: #387bf9;
+  background: light-dark(#387bf9, #73aaff);
   position: absolute;
   top: 34px;
   left: 9px;
@@ -441,11 +449,11 @@ kbd {
   border-radius: 50%;
 }
 .row:hover {
-  background: #f8fafd;
+  background: light-dark(#f8fafd, #18253a);
 }
 .row.selected {
-  background: #edf4ff;
-  box-shadow: inset 3px 0 #377afa;
+  background: light-dark(#edf4ff, #1c3456);
+  box-shadow: inset 3px 0 light-dark(#377afa, #699fff);
 }
 .selected .row-top time {
   color: var(--blue);
@@ -466,19 +474,19 @@ kbd {
 }
 .divider {
   height: 17px;
-  border-right: 1px solid #e2e7ef;
+  border-right: 1px solid light-dark(#e2e7ef, #34445d);
   margin: 0 5px;
 }
 .tool {
   gap: 7px;
   padding: 8px 10px;
-  color: #45536a;
+  color: light-dark(#45536a, #c1cee1);
   font-size: 13px;
   font-weight: 500;
   border-radius: 8px;
 }
 .tool.starred {
-  color: #c27b04;
+  color: light-dark(#c27b04, #ffca64);
 }
 .article-scroll {
   flex: 1;
@@ -563,7 +571,7 @@ article h2 {
   display: flex;
   margin: 14px 0 0 auto;
   font-size: 12px;
-  color: #536987;
+  color: light-dark(#536987, #a8bdda);
 }
 .view-mode:hover {
   color: var(--blue);
@@ -582,7 +590,7 @@ article h2 {
   flex-shrink: 0;
 }
 .body-text {
-  color: #303e55;
+  color: light-dark(#303e55, #d0dbeb);
   font-size: 15px;
   line-height: 1.9;
   white-space: pre-wrap;
@@ -600,8 +608,8 @@ article h2 {
   font-size: 13px;
   margin: 18px 0;
   border-radius: 8px;
-  background: #fff7e7;
-  color: #946015;
+  background: light-dark(#fff7e7, #382d20);
+  color: light-dark(#946015, #ffd18a);
 }
 .attachments {
   padding-top: 23px;
@@ -613,7 +621,7 @@ article h2 {
   gap: 7px;
   font-size: 13px;
   font-weight: 550;
-  color: #516077;
+  color: light-dark(#516077, #b8c9e1);
 }
 .files {
   display: flex;
@@ -626,13 +634,13 @@ article h2 {
   gap: 12px;
   width: min(100%, 292px);
   padding: 13px 15px 13px 13px;
-  border: 1px solid #dfe6ef;
+  border: 1px solid light-dark(#dfe6ef, #33435c);
   border-radius: 11px;
-  color: #5f708b;
+  color: light-dark(#5f708b, #a5bad6);
 }
 .file:hover {
-  border-color: #8cb3fc;
-  background: #f8faff;
+  border-color: light-dark(#8cb3fc, #6199ee);
+  background: light-dark(#f8faff, #1a2c48);
   color: var(--blue);
 }
 .filetype {
@@ -641,8 +649,8 @@ article h2 {
   border-radius: 8px;
   height: 40px;
   width: 37px;
-  background: #fff2dc;
-  color: #eb972e;
+  background: light-dark(#fff2dc, #432f1b);
+  color: light-dark(#eb972e, #ffbd6a);
   flex-shrink: 0;
 }
 .file-meta {
@@ -654,7 +662,7 @@ article h2 {
 .file-meta b {
   font-size: 13px;
   font-weight: 550;
-  color: #2a3851;
+  color: light-dark(#2a3851, #e2ebfd);
 }
 .file-meta small {
   font-size: 12px;
@@ -667,7 +675,7 @@ article h2 {
   margin-top: 32px;
   font-size: 12px;
   line-height: 1.7;
-  color: #8591a5;
+  color: light-dark(#8591a5, #97a7bf);
 }
 .empty {
   display: flex;
@@ -685,7 +693,7 @@ article h2 {
 .skeleton {
   height: 170px;
   margin: 36px 0;
-  background: repeating-linear-gradient(#f3f6fa, #f3f6fa 12px, #fff 12px, #fff 32px);
+  background: repeating-linear-gradient(var(--panel) 0 12px, transparent 12px 32px);
 }
 .spin {
   animation: rotate 1.2s linear infinite;
@@ -709,7 +717,7 @@ article h2 {
   align-items: center;
   padding: 14px 18px;
   color: white;
-  background: #1c2c46;
+  background: light-dark(#1c2c46, #2c405f);
   box-shadow: 0 6px 24px #192f5329;
   font-size: 13px;
 }
@@ -718,16 +726,17 @@ article h2 {
   margin-left: 7px;
 }
 dialog {
+  background: var(--surface);
   width: min(440px, 92vw);
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 0;
   color: var(--ink);
-  box-shadow: 0 24px 84px #26365530;
+  box-shadow: 0 24px 84px light-dark(#26365530, #00000066);
 }
 dialog::backdrop,
 .shade {
-  background: #1a2c4845;
+  background: light-dark(#1a2c4845, #02071399);
 }
 dialog header {
   display: flex;
@@ -747,7 +756,7 @@ dialog h2 {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #2461d6;
+  color: light-dark(#2461d6, #86b4ff);
   font-size: 14px;
 }
 .settings-body p {
@@ -759,6 +768,30 @@ dialog h2 {
   margin: 22px 0 8px;
   font-size: 14px;
 }
+.themes {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.themes button {
+  min-height: 34px;
+  gap: 6px;
+  border-radius: 7px;
+  color: var(--body);
+}
+.themes button:hover {
+  color: var(--blue);
+}
+.themes button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--blue);
+  background: light-dark(#fff, #253b5b);
+  box-shadow: 0 1px 4px light-dark(#243e6424, #0004);
+}
 .rule {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
@@ -768,7 +801,7 @@ dialog h2 {
 }
 .rule code {
   font-size: 12px;
-  color: #728196;
+  color: light-dark(#728196, #a2b1c6);
 }
 @media (min-width: 761px) and (max-height: 820px) {
   .list-heading,
