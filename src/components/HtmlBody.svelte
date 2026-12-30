@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { language } from '../language.svelte.ts';
   import { onDestroy } from 'svelte';
   import { ImageOff, Image as Picture } from '@lucide/svelte';
   import { renderHtml, type InlineFile } from '../mail-html.ts';
   import { theme } from '../theme.svelte.ts';
 
+  const t = $derived(language.messages);
   let {
     html,
     files,
@@ -63,27 +65,22 @@
 </script>
 
 {#if rendered?.count}
-  <section class={['images', { show }]} aria-label="远程图片">
+  <section class={['images', { show }]} aria-label={t.remote}>
     <div class="status">
       {#if show}<Picture size={18} />{:else}<ImageOff size={18} />{/if}
       <span>
-        {automatic
-          ? '已自动显示此发件人的图片'
-          : once
-            ? '本次已显示远程图片'
-            : '已拦截 ' + rendered.count + ' 张远程图片'}
+        {automatic ? t.automatic : once ? t.once : t.blocked(rendered.count)}
       </span>
     </div>
     {#if !show}
       <p>
-        加载图片可能向发件人透露你的 IP 地址和阅读时间。{normal && !sender
-          ? '发件域名未经验证，仅可单次显示。'
-          : ''}
+        {t.imageRisk}
+        {normal && !sender ? t.unverified : ''}
       </p>
     {/if}
     <div class="actions">
       {#if !automatic}
-        <button class="once" onclick={() => (once = !once)}>{once ? '隐藏图片' : '显示图片'}</button>
+        <button class="once" onclick={() => (once = !once)}>{once ? t.hide : t.show}</button>
       {/if}
       {#if sender}
         <button
@@ -96,14 +93,14 @@
             }
           }}
         >
-          {automatic ? '取消自动显示' : '始终显示此发件人的图片'}
+          {automatic ? t.stop : t.always}
         </button>
       {/if}
     </div>
   </section>
 {/if}
 <iframe
-  title="HTML 邮件正文"
+  title={t.htmlBody}
   src="/api/reader"
   height="1"
   sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"

@@ -2,7 +2,6 @@ export const retention = { inbox: 90, important: null, suspect: 7, spam: 3 } as 
 export type Folder = keyof typeof retention;
 export type Category = Exclude<Folder, 'important'>;
 export const folders = Object.keys(retention) as Folder[];
-export const labels = { inbox: '收件箱', important: '重要邮件', suspect: '疑似邮件', spam: '垃圾邮件' };
 
 export interface Summary {
   subject: string;
@@ -11,6 +10,7 @@ export interface Summary {
   envelopeFrom?: string;
   to: string;
   preview: string;
+  previewUnavailable?: boolean;
   attachments: boolean;
   category: Category;
   reason: string;
@@ -24,6 +24,10 @@ export interface Mail extends Summary {
 }
 export interface Page {
   messages: Mail[];
+  cursor?: string;
+}
+export interface IdPage {
+  ids: string[];
   cursor?: string;
 }
 export interface Session {

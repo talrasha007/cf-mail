@@ -184,7 +184,8 @@ test('empty mailbox discovers a newly routed domain on refresh', async ({ page, 
   await expect(page.getByLabel('切换域名')).toHaveValue(domain);
 });
 
-test('cursor pagination and concurrent important requests keep a single copy', async ({
+test('unread counts span pages and concurrent important requests keep a single copy', async ({
+  page,
   request,
   baseURL,
 }) => {
@@ -214,6 +215,20 @@ test('cursor pagination and concurrent important requests keep a single copy', a
   expect(new Set(received.map((m) => m.id)).size).toEqual(51);
   expect(received[0].received).toBeGreaterThan(received.at(-1)!.received);
   expect(Math.round((received[0].expires! - received[0].received) / 86400000)).toBe(90);
+  // One saved read on the second page, plus the desktop reader opening the first message.
+  await page.goto('/');
+  await page.evaluate((id) => {
+    localStorage.setItem('cfmail:read:alex@lumen.studio:example.com', JSON.stringify({ [id]: true }));
+  }, rest.messages[0].id);
+  await page.getByLabel('切换域名').selectOption('example.com');
+  const badge = page.locator('nav .active .count');
+  const expected = first.messages.length + rest.messages.length - 2;
+  await expect(badge).toHaveText(String(expected));
+  await page.getByRole('button', { name: '加载更多' }).click();
+  await expect(page.locator('.row.unread')).toHaveCount(expected);
+  await expect(badge).toHaveText(String(expected));
+  await page.getByLabel('标为未读').click();
+  await expect(badge).toHaveText(String(expected + 1));
   const path = base + '/inbox/' + received[0].id;
   const save = () =>
     request.post(path + '/important', {

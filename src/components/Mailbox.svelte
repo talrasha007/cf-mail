@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { language } from '../language.svelte.ts';
   import { onMount } from 'svelte';
   import {
     Check,
@@ -13,14 +14,8 @@
     Sun,
     X,
   } from '@lucide/svelte';
-  import {
-    folders,
-    labels,
-    type Folder,
-    type Mail,
-    type Page,
-    type Session,
-  } from '../../shared/mail.ts';
+  import { folders, type Folder, type Mail, type Page, type Session } from '../../shared/mail.ts';
+  import { errors, type ErrorCode } from '../../shared/locale.ts';
   import * as api from '../api.ts';
   import { theme } from '../theme.svelte.ts';
   import { dateText } from '../format.ts';
@@ -29,27 +24,31 @@
   import Sidebar from './Sidebar.svelte';
   import Reader from './Reader.svelte';
 
-  const switchLabel = $derived(theme.dark ? '切换到浅色模式' : '切换到深色模式');
+  const t = $derived(language.messages);
+  const switchLabel = $derived(theme.dark ? t.lightSwitch : t.darkSwitch);
   $effect(() => {
     document.documentElement.dataset.theme = theme.preference;
+    document.documentElement.lang = language.current === 'zh' ? 'zh-CN' : 'en';
   });
 
   let user = $state<Session>();
   let domain = $state('');
   let folder = $state<Folder>('inbox');
-  let pages = $state<Partial<Record<Folder, Page>>>({});
+  type FolderPage = Page & { remainingUnread?: number | null };
+  let pages = $state<Partial<Record<Folder, FolderPage>>>({});
   let selected = $state<Mail>();
   let seen = $state<Record<string, boolean>>({});
   let search = $state<HTMLInputElement>()!;
   let results = $state<HTMLDivElement>()!;
   let query = $state('');
-  let filter = $state('全部邮件');
+  const filters = ['all', 'unread', 'attachments'] as const;
+  let filter = $state<(typeof filters)[number]>('all');
   let filtersOpen = $state(false);
   let drawer = $state(false);
   let reading = $state(false);
   let loading = $state(false);
   let moving = $state(false);
-  let problem = $state('');
+  let problem = $state<ErrorCode>();
   let notice = $state<Mail>();
   let timer: ReturnType<typeof setTimeout>;
   const page = $derived(pages[folder]);
@@ -58,7 +57,7 @@
     return (page?.messages ?? []).filter(
       (m) =>
         (!q || [m.name, m.from, m.subject, m.to, m.preview].some((v) => v.toLowerCase().includes(q))) &&
-        (filter === '全部邮件' || (filter === '有附件' ? m.attachments : !seen[m.id])),
+        (filter === 'all' || (filter === 'attachments' ? m.attachments : !seen[m.id])),
     );
   });
   const index = $derived(filtered.findIndex((m) => m.id === selected?.id));
@@ -75,7 +74,7 @@
       localStorage.setItem(preferenceKey, JSON.stringify([...preferences]));
       trusted = [...preferences];
     } catch {
-      problem = '无法保存图片偏好，请允许浏览器使用本地存储';
+      problem = 'storage';
     }
   }
 
@@ -109,17 +108,36 @@
     drawer = false;
     notice = undefined;
     query = '';
-    filter = '全部邮件';
+    filter = 'all';
     filtersOpen = false;
     folder = f;
     if (results) results.scrollTop = 0;
     open(target ?? pages[f]?.messages[0], !!target);
   }
 
+  // The browser owns read state. Count the rest without downloading full mail summaries.
+  async function countRemaining(f: Folder, view: FolderPage) {
+    const start = view.cursor;
+    if (!start) return;
+    let cursor: string | undefined = start;
+    let count = 0;
+    try {
+      while (cursor) {
+        const result = await api.listIds(domain, f, cursor);
+        if (view !== pages[f] || start !== view.cursor) return;
+        for (const id of result.ids) if (!seen[id]) count++;
+        cursor = result.cursor;
+      }
+      view.remainingUnread = count;
+    } catch {
+      if (view === pages[f] && start === view.cursor) view.remainingUnread = null;
+    }
+  }
+
   async function refresh(newDomain?: string) {
     if (loading || moving) return;
     loading = true;
-    problem = '';
+    problem = undefined;
     notice = undefined;
     try {
       if (newDomain === undefined) {
@@ -139,7 +157,7 @@
         folder = 'inbox';
         reading = false;
         query = '';
-        filter = '全部邮件';
+        filter = 'all';
         seen = {};
       }
       if (!domain) return;
@@ -159,11 +177,12 @@
           });
         }
       }
+      for (const f of folders) void countRemaining(f, pages[f]!);
       const same = page?.messages.find((m) => m.id === selected?.id);
       if (same) selected = same;
       else open(filtered[0], false);
     } catch (error) {
-      problem = api.errorMessage(error);
+      problem = api.errorCode(error);
     } finally {
       loading = false;
     }
@@ -172,16 +191,26 @@
   async function loadMore() {
     if (!page?.cursor || loading || moving) return;
     loading = true;
-    problem = '';
+    problem = undefined;
     const current = folder;
     try {
       const extra = await api.list(domain, current, page.cursor);
       const list = pages[current]!;
       const known = new Set(list.messages.map((m) => m.id));
-      list.messages.push(...extra.messages.filter((m) => !known.has(m.id)));
+      const added = extra.messages.filter((m) => !known.has(m.id));
+      list.messages.push(...added);
       list.cursor = extra.cursor;
+      if (!extra.cursor) list.remainingUnread = 0;
+      else if (typeof list.remainingUnread === 'number') {
+        list.remainingUnread = Math.max(
+          0,
+          list.remainingUnread - added.filter((m) => !seen[m.id]).length,
+        );
+      } else {
+        void countRemaining(current, list);
+      }
     } catch (error) {
-      problem = api.errorMessage(error);
+      problem = api.errorCode(error);
     } finally {
       loading = false;
     }
@@ -190,7 +219,7 @@
   async function move() {
     if (!selected || loading || moving) return;
     moving = true;
-    problem = '';
+    problem = undefined;
     notice = undefined;
     const old = selected;
     const position = index;
@@ -209,7 +238,7 @@
       clearTimeout(timer);
       timer = setTimeout(() => (notice = undefined), 5000);
     } catch (error) {
-      problem = api.errorMessage(error);
+      problem = api.errorCode(error);
     } finally {
       moving = false;
     }
@@ -249,17 +278,20 @@
   onMount(() => {
     void refresh();
     function sync(event: StorageEvent) {
+      language.sync(event);
       if (!event.key || event.key === preferenceKey) trusted = readPreferences(preferenceKey);
     }
     window.addEventListener('storage', sync);
+    window.addEventListener('languagechange', language.detect);
     return () => {
       window.removeEventListener('storage', sync);
+      window.removeEventListener('languagechange', language.detect);
       clearTimeout(timer);
     };
   });
 </script>
 
-<svelte:head><title>{labels[folder]} · CloudMail</title></svelte:head>
+<svelte:head><title>{t.folders[folder]} · CloudMail</title></svelte:head>
 <svelte:window
   onkeydown={keys}
   onstorage={theme.sync}
@@ -270,7 +302,7 @@
 
 {#if user}
   <main class={{ reading, drawer }}>
-    {#if drawer}<button class="shade" aria-label="关闭侧边栏" onclick={() => (drawer = false)}
+    {#if drawer}<button class="shade" aria-label={t.closeSidebar} onclick={() => (drawer = false)}
       ></button>{/if}
     <aside>
       <Sidebar
@@ -278,6 +310,7 @@
         {domain}
         {folder}
         {pages}
+        {seen}
         {trusted}
         {trust}
         disabled={loading || moving || !domain}
@@ -286,12 +319,12 @@
         close={() => (drawer = false)}
       />
     </aside>
-    <section class="mail-list" aria-label="邮件列表">
+    <section class="mail-list" aria-label={t.list}>
       <header class="list-heading">
-        <button class="icon mobile" aria-label="打开导航" onclick={() => (drawer = true)}>
+        <button class="icon mobile" aria-label={t.openNav} onclick={() => (drawer = true)}>
           <Menu size={19} />
         </button>
-        <h1>{labels[folder]}</h1>
+        <h1>{t.folders[folder]}</h1>
         <div class="spacer"></div>
         <button
           class="icon"
@@ -303,8 +336,8 @@
         </button>
         <button
           class="icon"
-          aria-label="刷新邮件"
-          title="刷新邮件"
+          aria-label={t.refreshMail}
+          title={t.refreshMail}
           disabled={loading || moving}
           onclick={() => refresh()}
         >
@@ -312,9 +345,9 @@
         </button>
         <div class="filter-wrap">
           <button
-            class={['icon', { filtering: filter !== '全部邮件' }]}
-            aria-label="筛选邮件"
-            title="筛选邮件"
+            class={['icon', { filtering: filter !== 'all' }]}
+            aria-label={t.filter}
+            title={t.filter}
             aria-expanded={filtersOpen}
             onclick={() => (filtersOpen = !filtersOpen)}
           >
@@ -322,7 +355,7 @@
           </button>
           {#if filtersOpen}
             <div class="popover">
-              {#each ['全部邮件', '未读邮件', '有附件'] as choice}
+              {#each filters as choice}
                 <button
                   onclick={() => {
                     filter = choice;
@@ -330,7 +363,7 @@
                     results.scrollTop = 0;
                   }}
                 >
-                  {choice}{#if filter === choice}<Check size={15} />{/if}
+                  {t.filters[choice]}{#if filter === choice}<Check size={15} />{/if}
                 </button>
               {/each}
             </div>
@@ -343,15 +376,15 @@
           bind:this={search}
           bind:value={query}
           oninput={() => (results.scrollTop = 0)}
-          placeholder="搜索邮件"
-          aria-label="搜索邮件"
+          placeholder={t.search}
+          aria-label={t.search}
         />
-        {#if query}<button aria-label="清空搜索" onclick={() => (query = '')}>
+        {#if query}<button aria-label={t.clear} onclick={() => (query = '')}>
             <X size={15} />
           </button>{:else}<kbd>/</kbd>{/if}
       </div>
-      {#if filter !== '全部邮件'}<button class="chip" onclick={() => (filter = '全部邮件')}>
-          {filter}<X size={13} />
+      {#if filter !== 'all'}<button class="chip" onclick={() => (filter = 'all')}>
+          {t.filters[filter]}<X size={13} />
         </button>{/if}
       <div class="results" bind:this={results}>
         {#each filtered as m (m.id)}
@@ -361,34 +394,34 @@
             aria-current={selected?.id === m.id ? 'true' : undefined}
             onclick={() => open(m)}
           >
-            <Avatar name={m.name} from={m.from} />
+            <Avatar name={m.name} from={m.from || t.noSender} />
             <span class="row-main">
               <span class="row-top">
-                <b>{m.name || m.from}</b>
+                <b>{m.name || m.from || t.noSender}</b>
                 {#if m.attachments}<Paperclip size={13} />{/if}
                 <time>{dateText(m.received)}</time>
               </span>
-              <span class="subject">{m.subject}</span>
-              <span class="preview">{m.preview || '（无正文）'}</span>
+              <span class="subject">{m.subject || t.noSubject}</span>
+              <span class="preview">
+                {m.previewUnavailable ? t.openPreview : m.preview || t.noBody}
+              </span>
             </span>
           </button>
         {:else}
           <div class="empty">
-            {#if loading}<LoaderCircle class="spin" size={24} />正在加载
-            {:else if !domain}<Inbox size={32} />收到第一封邮件后，请刷新邮箱
-            {:else}<Inbox size={32} />{query || filter !== '全部邮件'
-                ? '未找到匹配的邮件'
-                : '暂无邮件'}{/if}
+            {#if loading}<LoaderCircle class="spin" size={24} />{t.loading}
+            {:else if !domain}<Inbox size={32} />{t.firstMail}
+            {:else}<Inbox size={32} />{query || filter !== 'all' ? t.noMatches : t.empty}{/if}
           </div>
         {/each}
         {#if page?.cursor}
           <button class="more" disabled={loading} onclick={loadMore}>
-            {query || filter !== '全部邮件' ? '继续搜索更早的邮件' : '加载更多'}
+            {query || filter !== 'all' ? t.older : t.loadMore}
           </button>
         {/if}
       </div>
     </section>
-    <section class="reader" aria-label="邮件内容">
+    <section class="reader" aria-label={t.reader}>
       {#key selected?.id}
         <Reader
           mail={selected}
@@ -409,23 +442,28 @@
     </section>
     {#if problem}
       <div class="toast" role="alert">
-        {problem}<button onclick={() => refresh()}>刷新</button><button
-          aria-label="关闭"
-          onclick={() => (problem = '')}
+        {errors[problem][language.current]}<button onclick={() => refresh()}>{t.refresh}</button><button
+          aria-label={t.close}
+          onclick={() => (problem = undefined)}
         >
           <X size={15} />
         </button>
       </div>
     {:else if notice}
       <div class="toast" role="status">
-        <Check size={17} />已移至{labels[notice.folder]}
-        <button onclick={() => notice && choose(notice.folder, notice)}>查看</button>
+        <Check size={17} />{t.moved(t.folders[notice.folder])}
+        <button onclick={() => notice && choose(notice.folder, notice)}>{t.view}</button>
       </div>
     {/if}
   </main>
 {:else}
   <div class="empty">
-    {#if problem}{problem}<button class="more" onclick={() => location.reload()}>重新登录</button>
-    {:else}<LoaderCircle class="spin" size={26} />正在打开邮箱{/if}
+    {#if problem}{errors[problem][language.current]}<button
+        class="more"
+        onclick={() => location.reload()}
+      >
+        {t.login}
+      </button>
+    {:else}<LoaderCircle class="spin" size={26} />{t.opening}{/if}
   </div>
 {/if}

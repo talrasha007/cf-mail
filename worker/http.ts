@@ -1,5 +1,6 @@
+import { errors, requestLanguage } from '../shared/locale.ts';
 import { folders, validDomain, type Folder, type Session } from '../shared/mail.ts';
-import { listDomains, listMail, openMail, toggleImportant, validId } from './storage.ts';
+import { listDomains, listIds, listMail, openMail, toggleImportant, validId } from './storage.ts';
 import { type Env, HttpError } from './env.ts';
 
 async function route(request: Request, env: Env, email: string, demo: boolean) {
@@ -10,7 +11,7 @@ async function route(request: Request, env: Env, email: string, demo: boolean) {
   // This is an empty, sandboxed document. Message bytes never enter the response.
   if (request.method === 'GET' && pathname === '/api/reader') {
     return new Response(
-      `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+      `<!doctype html><html><head><meta charset="utf-8">
       <style>
         body{margin:0;display:flow-root;font:15px/1.75 system-ui,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;color:#303e55;overflow-wrap:anywhere}
         table,img,td,th,div{max-width:100%!important;box-sizing:border-box}
@@ -28,15 +29,17 @@ async function route(request: Request, env: Env, email: string, demo: boolean) {
     );
   }
   const match = /^\/api\/mail\/([^/]+)\/([^/]+)(?:\/([^/]+)(\/important)?)?$/.exec(pathname);
-  if (!match) throw new HttpError(404, '接口不存在');
+  if (!match) throw new HttpError(404, 'notFound');
   const [, domain, name, id, move] = match;
   const folder = name as Folder;
   if (!validDomain(domain) || !folders.includes(folder) || (id && !validId(id)))
-    throw new HttpError(400, '域名、文件夹或邮件编号无效');
-  if (request.method === 'GET' && !id)
-    return Response.json(
-      await listMail(env.EMAIL, domain, folder, searchParams.get('cursor') || undefined),
-    );
+    throw new HttpError(400, 'invalid');
+  if (request.method === 'GET' && !id) {
+    const cursor = searchParams.get('cursor') || undefined;
+    if (cursor && searchParams.get('ids') === '1')
+      return Response.json(await listIds(env.EMAIL, domain, folder, cursor));
+    return Response.json(await listMail(env.EMAIL, domain, folder, cursor));
+  }
   if (request.method === 'GET' && !move) {
     const object = await openMail(env.EMAIL, domain + '/' + folder + '/' + id + '.eml');
     return new Response(object.body, {
@@ -51,10 +54,10 @@ async function route(request: Request, env: Env, email: string, demo: boolean) {
       request.headers.get('origin') !== new URL(request.url).origin ||
       request.headers.get('X-Mail-Action') !== 'important'
     )
-      throw new HttpError(403, '仅允许本站操作');
+      throw new HttpError(403, 'origin');
     return Response.json(await toggleImportant(env.EMAIL, domain, folder, id));
   }
-  throw new HttpError(405, '请求方式无效');
+  throw new HttpError(405, 'method');
 }
 
 export async function serve(request: Request, env: Env, identity: () => Promise<string>, demo = false) {
@@ -63,12 +66,14 @@ export async function serve(request: Request, env: Env, identity: () => Promise<
     const email = await identity();
     response = await route(request, env, email, demo);
   } catch (error) {
-    if (error instanceof HttpError)
-      response = Response.json({ error: error.message }, { status: error.status });
-    else {
+    const lang = requestLanguage(request.headers.get('Accept-Language'));
+    const failure = error instanceof HttpError ? error : new HttpError(500, 'unavailable');
+    if (!(error instanceof HttpError))
       console.error('Mailbox request failed', error instanceof Error ? error.name : 'Unknown error');
-      response = Response.json({ error: '邮箱服务暂时不可用，请稍后重试' }, { status: 500 });
-    }
+    response = Response.json(
+      { code: failure.code, error: errors[failure.code][lang] },
+      { status: failure.status, headers: { 'Content-Language': lang } },
+    );
   }
   const out = new Response(response.body, response);
   out.headers.set('Cache-Control', 'private, no-store');

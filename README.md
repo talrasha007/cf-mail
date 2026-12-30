@@ -4,14 +4,14 @@
 
 [Local preview](#local-preview) · [GitHub Actions](#deploy-with-github-actions) · [Manual setup](#manual-deployment-and-cloudflare-setup) · [Retention](#2-configure-r2-retention) · [Classification](#classification-and-storage) · [Tests](#run-the-tests)
 
-CloudMail is a shared, receive-only inbox for multiple domains. Cloudflare Email Routing delivers messages to a single Worker's `email()` handler. The Worker stores the original MIME message and a summary in a private R2 bucket named `email`. Its `fetch()` handler verifies Cloudflare Access before serving the API and the Astro + Svelte web interface. The interface is in Chinese.
+CloudMail is a shared, receive-only inbox for multiple domains. Cloudflare Email Routing delivers messages to a single Worker's `email()` handler. The Worker stores the original MIME message and a summary in a private R2 bucket named `email`. Its `fetch()` handler verifies Cloudflare Access before serving the API and the Astro + Svelte web interface. The interface supports English and Simplified Chinese.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/inbox-dark.png">
-  <img src="docs/inbox.png" alt="Desktop inbox with sample messages">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/inbox-en-dark.png">
+  <img src="docs/inbox-en.png" alt="Desktop inbox with sample messages">
 </picture>
 
-[Light mode](docs/inbox.png) · [Dark mode](docs/inbox-dark.png) · [Mobile reader](docs/mobile.png) · [HTML email with images](docs/images.png)
+[Light mode](docs/inbox-en.png) · [Dark mode](docs/inbox-en-dark.png) · [Mobile reader](docs/mobile.png) · [HTML email with images](docs/images.png)
 
 **Everyone on the sign-in allowlist can read and move mail across all domains in the bucket**, including messages from domains whose routing rules have been disabled. Use a dedicated bucket. The allowlist controls who can sign in. It places no restrictions on senders. CloudMail does not send or automatically forward mail.
 
@@ -28,25 +28,27 @@ Open the [local inbox](http://127.0.0.1:8787/). The first visit populates a loca
 
 - Keep `wrangler.local.jsonc` and `local/` on your machine. The demo uses a fixed identity and a separate local bucket. Never deploy this configuration or import private mail into the demo.
 - Production uses `wrangler.jsonc` and `worker/index.ts`. It denies web access if authentication settings are missing and has no sign-in bypass.
-- Press `/` to focus search and use the up and down arrows to switch messages. Select the recipient to see delivery details. Select the star to move a message to Important (重要邮件). On mobile, open the top-left menu to switch domains or folders.
-- The browser stores read status separately for each account and domain. Messages appear newest first, up to 50 per page. A `+` next to a count means more pages are available. Search checks the sender, recipient, subject and preview of loaded messages. Load older messages to extend the search.
+- Press `/` to focus search and use the up and down arrows to switch messages. Select the recipient to see delivery details. Select the star to move a message to Important. On mobile, open the top-left menu to switch domains or folders.
+- The browser stores read status separately for each account and domain. Messages appear newest first, up to 50 per page. Folder badges count unread messages across all pages and disappear at zero. For folders with more than one page, the browser requests the remaining message IDs in the background and compares them with local read status. Search checks the sender, recipient, subject and preview of loaded messages. Load older messages to extend the search.
 - Switch between HTML and plain text. Select an attachment to download it or use the toolbar to save the entire `.eml` file. Treat unfamiliar attachments and raw messages with caution.
 
-### Appearance
+### Language and appearance
 
-CloudMail follows your system color scheme by default. Select the moon or sun above the message list to switch between dark and light mode. To restore automatic switching, open **邮箱设置 → 外观** (Settings → Appearance) and select **跟随系统** (System). The browser saves your choice and syncs it across tabs on the same site.
+By default CloudMail checks your browser’s preferred languages in order. The first Chinese or English locale selects Simplified Chinese or English. If neither matches, CloudMail uses English. To override this choice, go to **Mailbox settings → Language**. Choose **System** to follow your browser again. Changing the interface language leaves message content and attachment names intact.
+
+CloudMail follows your system color scheme by default. Select the moon or sun above the message list to switch between dark and light mode. To restore automatic switching, open **Mailbox settings → Appearance** and select **System**. The browser saves your choice and syncs it across tabs on the same site.
 
 Dark mode adjusts text and background colors in HTML messages while preserving image colors. Switching themes leaves remote image permissions and the original message intact. Return to light mode to see the sender's colors allowed by the HTML filter.
 
 ### Images and privacy
 
-Open the sample message **图片显示示例 · 云端来信**. The blue icon is a CID image embedded in the message. The paper plane simulates a remote image served by the local site. Try **显示图片** (Show images) and **始终显示此发件人的图片** (Always show images from this sender).
+Open the sample message **图片显示示例 · 云端来信**. The blue icon is a CID image embedded in the message. The paper plane simulates a remote image served by the local site. Try **Show images** and **Always show images from this sender**.
 
 | Image or message type | Behavior |
 | --- | --- |
 | Embedded CID images and inline base64 bitmaps | PNG, JPEG, GIF, WebP, AVIF and BMP display without an external request. |
-| Remote images | Blocked by default. **显示图片** grants access for the current view. Switching messages or returning to the list on mobile ends that permission. |
-| Normal mail from a trusted address | Remote images load automatically only when the sender's domain passes DMARC. Select **取消自动显示** or remove the address in settings to revoke trust. |
+| Remote images | Blocked by default. **Show images** grants access for the current view. Switching messages or returning to the list on mobile ends that permission. |
+| Normal mail from a trusted address | Remote images load automatically only when the sender's domain passes DMARC. Select **Stop loading automatically** or remove the address in settings to revoke trust. |
 | Suspect mail and spam | Remote images always require manual approval, even for trusted senders or messages marked important. |
 | Unverified senders | Only one-time approval is available. |
 
@@ -56,7 +58,7 @@ The reader rebuilds HTML using an allowlist in a sandbox with scripts disabled. 
 
 ### Simulate delivery
 
-With the local server running, call [Wrangler's local email endpoint](https://developers.cloudflare.com/email-service/observability/local-development/routing/) from a second terminal. Open Suspect (疑似邮件) under `lumen.studio` and refresh. Look for the subject `Test message`.
+With the local server running, call [Wrangler's local email endpoint](https://developers.cloudflare.com/email-service/observability/local-development/routing/) from a second terminal. Open Suspect under `lumen.studio` and refresh. Look for the subject `Test message`.
 
 ```sh
 node -e "fetch('http://127.0.0.1:8787/cdn-cgi/local/email?from=hi%40sender.example&to=alex%40lumen.studio',{method:'POST',body:'From: hi@sender.example\r\nTo: alex@lumen.studio\r\nMessage-ID: <'+crypto.randomUUID()+'@sender.example>\r\nSubject: Test message\r\nX-Spam-Score: 6\r\n\r\nHello world'}).then(async r=>console.log(r.status,await r.text()))"
@@ -87,7 +89,7 @@ To [find the AUD tag](https://developers.cloudflare.com/cloudflare-one/access-co
 
 Add or disable routing rules in Cloudflare Email Routing. You can do this without changing GitHub secrets or redeploying. Each new domain still needs three R2 lifecycle rules for automatic expiration.
 
-When you open the inbox or select **刷新邮件** (Refresh), CloudMail lists top-level prefixes in R2. A new domain appears after its first message arrives. Disabling routing stops future deliveries through that rule. The domain remains visible as long as it has archived mail.
+When you open the inbox or select **Refresh mail**, CloudMail lists top-level prefixes in R2. A new domain appears after its first message arrives. Disabling routing stops future deliveries through that rule. The domain remains visible as long as it has archived mail.
 
 The workflow omits Wrangler's `addresses` and `routes` and leaves MX records, Access policies and R2 lifecycle rules under your control. It uploads `ACCESS_TEAM`, `ACCESS_AUD` and `ALLOWED_EMAILS` as Worker secrets with each deployment. You can set `SPAM_SENDERS` and `SUSPECT_SENDERS` in the Worker dashboard. The workflow preserves these optional variables.
 
@@ -162,7 +164,7 @@ CloudMail can archive only [messages Cloudflare delivers to email()](https://dev
 1. Visit the site and `/api/session` with both an allowed and an unlisted account. Only the allowed account should see session data.
 2. Send a test message to a routed address and check the R2 key, body, attachments and original message. Try the subject `[spam] test` to exercise the suspect rule.
 3. Star a message and refresh. Verify that the original is readable in `important/` and gone from the original folder. Remove the star and check the restored category and retention period.
-4. Configure three R2 lifecycle rules and Email Routing for a new domain. Send a message and select **刷新邮件** (Refresh). Verify that the domain is available in the switcher.
+4. Configure three R2 lifecycle rules and Email Routing for a new domain. Send a message and select **Refresh mail**. Verify that the domain is available in the switcher.
 
 ## Classification and storage
 

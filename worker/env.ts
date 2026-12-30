@@ -1,3 +1,5 @@
+import type { ErrorCode } from '../shared/locale.ts';
+
 export interface Env {
   EMAIL: R2Bucket;
   ASSETS: Fetcher;
@@ -10,8 +12,10 @@ export interface Env {
 
 export class HttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
-    super(message);
+  code: ErrorCode;
+  constructor(status: number, code: ErrorCode) {
+    super(code);
+    this.code = code;
     this.status = status;
   }
 }

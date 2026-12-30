@@ -6,6 +6,7 @@ import {
   type Mail,
   type Folder,
   type Page,
+  type IdPage,
 } from '../shared/mail.ts';
 import { parseMail, bodyText, isInlineImage } from '../shared/mime.ts';
 import { classify } from './classify.ts';
@@ -90,7 +91,7 @@ export async function receive(message: Envelope, env: Env, received = Date.now()
   const raw = await new Response(message.raw).arrayBuffer();
   let parsed: Email | undefined;
   let subject = message.headers.get('subject') || '';
-  let preview = '打开邮件查看原文';
+  let preview = '';
   try {
     // Large messages are parsed in the browser on demand to bound Worker memory.
     if (raw.byteLength <= 2 * 1024 * 1024) parsed = await parseMail(raw);
@@ -102,12 +103,13 @@ export async function receive(message: Envelope, env: Env, received = Date.now()
   const verdict = classify(message.from, message.headers, subject, env);
   const summary = encodeSummary({
     ...verdict,
-    subject: subject || '（无主题）',
+    subject,
     name: parsed?.from?.name || '',
-    from: parsed?.from?.address || message.from || '（未知发件人）',
+    from: parsed?.from?.address || message.from,
     to: message.to,
     envelopeFrom: message.from,
     preview,
+    previewUnavailable: !parsed,
     attachments: parsed
       ? parsed.attachments.some((file) => !isInlineImage(file))
       : /multipart\/mixed/i.test(message.headers.get('content-type') || ''),
@@ -120,6 +122,30 @@ export async function receive(message: Envelope, env: Env, received = Date.now()
   return key;
 }
 
+// Unread state is browser-local. For the remaining pages, send only IDs, never message bodies.
+export async function listIds(
+  bucket: R2Bucket,
+  domain: string,
+  folder: Folder,
+  cursor: string,
+): Promise<IdPage> {
+  const prefix = domain + '/' + folder + '/';
+  const result = await bucket.list({ prefix, cursor, limit: 1000, include: ['customMetadata'] });
+  const ids = result.objects
+    .filter((obj) => isMail(obj, prefix))
+    .map((obj) => obj.key.slice(prefix.length, -4));
+  return { ids, cursor: result.truncated ? result.cursor : undefined };
+}
+
+function isMail(obj: R2Object, prefix: string) {
+  return (
+    obj.key.startsWith(prefix) &&
+    obj.key.endsWith('.eml') &&
+    validId(obj.key.slice(prefix.length, -4)) &&
+    !!obj.customMetadata?.summary
+  );
+}
+
 export async function listMail(
   bucket: R2Bucket,
   domain: string,
@@ -129,21 +155,14 @@ export async function listMail(
   const prefix = domain + '/' + folder + '/';
   const result = await bucket.list({ prefix, limit: 50, cursor, include: ['customMetadata'] });
   const messages = result.objects
-    .filter(
-      (obj) =>
-        obj.key.startsWith(prefix) &&
-        obj.key.endsWith('.eml') &&
-        validId(obj.key.slice(prefix.length, -4)) &&
-        obj.customMetadata?.summary,
-    )
+    .filter((obj) => isMail(obj, prefix))
     .map((obj) => describe(obj, folder));
   return { messages, cursor: result.truncated ? result.cursor : undefined };
 }
 
 export async function openMail(bucket: R2Bucket, key: string) {
   const object = await bucket.get(key);
-  if (!object || !object.customMetadata?.summary)
-    throw new HttpError(404, '邮件已过期或移动，请刷新列表');
+  if (!object || !object.customMetadata?.summary) throw new HttpError(404, 'missing');
   return object;
 }
 
@@ -153,7 +172,7 @@ export async function toggleImportant(bucket: R2Bucket, domain: string, folder: 
   const mail = describe(source, folder);
   const destination = folder === 'important' ? mail.category : 'important';
   if (!validId(next) || !['inbox', 'suspect', 'spam', 'important'].includes(destination))
-    throw new HttpError(409, '邮件元数据无效');
+    throw new HttpError(409, 'metadata');
   // Stable per-source destination makes simultaneous moves converge. Never reuse the old
   // key on undo, so a delayed delete from a previous move cannot erase the restored mail.
   const key = domain + '/' + destination + '/' + next + '.eml';
@@ -169,7 +188,7 @@ export async function toggleImportant(bucket: R2Bucket, domain: string, folder: 
     copy.size !== source.size ||
     copy.etag !== source.etag
   )
-    throw new HttpError(409, '邮件移动未确认，原件已保留，请刷新后重试');
+    throw new HttpError(409, 'move');
   await bucket.delete(source.key);
   return describe(copy, destination);
 }

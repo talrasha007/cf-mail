@@ -310,7 +310,7 @@ h1 {
   right: 0;
   top: calc(100% + 4px);
   padding: 5px;
-  width: 144px;
+  width: 188px;
   background: var(--surface);
   box-shadow: 0 6px 22px light-dark(#1b29411c, #00000055);
   border: 1px solid var(--line);
@@ -546,7 +546,7 @@ article h2 {
 }
 .details {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: min(40%, 128px) minmax(0, 1fr);
   background: var(--panel);
   padding: 16px 20px;
   border-radius: 10px;
@@ -555,6 +555,7 @@ article h2 {
   line-height: 1.6;
 }
 .details dt {
+  overflow-wrap: normal;
   color: var(--gray);
 }
 .details dd {
@@ -767,6 +768,31 @@ dialog h2 {
 .settings-body h3 {
   margin: 22px 0 8px;
   font-size: 14px;
+}
+.language {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.language select {
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 128px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.language select:focus-visible {
+  outline-offset: 2px;
+}
+.settings-body p {
+  overflow-wrap: anywhere;
 }
 .themes {
   display: grid;
