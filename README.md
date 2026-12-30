@@ -1,107 +1,113 @@
 # CloudMail
 
-用一个 Cloudflare Worker 接收和阅读多域名邮件。Email Routing 把来信交给 `email()`，原始 MIME 和列表摘要存放在私有 R2 桶 `email`。同一个 Worker 在 `fetch()` 中验证 Cloudflare Access，再提供 Astro + Svelte 中文界面和 API。
+**English** · [简体中文](README.cn.md)
 
-![桌面收件箱，使用本地模拟数据](docs/inbox.png)
+[Local preview](#local-preview) · [GitHub Actions](#deploy-with-github-actions) · [Manual setup](#manual-deployment-and-cloudflare-setup) · [Retention](#2-configure-r2-retention) · [Classification](#classification-and-storage) · [Tests](#run-the-tests)
 
-[查看手机阅读页](docs/mobile.png) · [查看 HTML 图片示例](docs/images.png)
+CloudMail is a shared, receive-only inbox for multiple domains. Cloudflare Email Routing delivers messages to a single Worker's `email()` handler. The Worker stores the original MIME message and a summary in a private R2 bucket named `email`. Its `fetch()` handler verifies Cloudflare Access before serving the API and the Astro + Svelte web interface. The interface is in Chinese.
 
-这是共享收件箱。**所有白名单账号都能查看和移动 `email` 桶内所有域名的归档邮件，包括已停用路由的历史邮件**。建议使用专用桶。白名单限制登录者，不限制发件人。当前版本只收件，不发信、不自动转发。
+![Desktop inbox with sample messages](docs/inbox.png)
 
-## 本地体验
+[Mobile reader](docs/mobile.png) · [HTML email with images](docs/images.png)
 
-使用 Node.js 24.14 或更高版本和 npm。
+**Everyone on the sign-in allowlist can read and move mail across all domains in the bucket**, including messages from domains whose routing rules have been disabled. Use a dedicated bucket. The allowlist controls who can sign in. It places no restrictions on senders. CloudMail does not send or automatically forward mail.
+
+## Local preview
+
+Use Node.js 24.14 or later and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-打开 [本地收件箱](http://127.0.0.1:8787/)。首次访问会在本地模拟 R2 内写入两个测试域名的示例邮件。`npm run dev` 先构建静态页面，再启动 Wrangler。修改前端后可在另一终端执行 `npm run build` 并刷新。
+Open the [local inbox](http://127.0.0.1:8787/). The first visit populates a local R2 simulation with sample mail for two domains. `npm run dev` builds the site and starts Wrangler. After editing the frontend, run `npm run build` in another terminal and refresh the page.
 
-- `wrangler.local.jsonc` 和 `local/` 仅用于本机演示，使用固定身份和独立的本地桶。不要部署这份配置或向演示环境导入私信。
-- 生产使用 `wrangler.jsonc` 与 `worker/index.ts`，没有免登录开关。缺少鉴权配置会拒绝 Web 访问。
-- 按 `/` 聚焦搜索，方向键切换邮件。点收件人展开投递详情，点星标将整封邮件移入重要邮件。移动端点左上角菜单切换域名和文件夹。
-- 已读状态按账号和域名存入当前浏览器。列表按收件时间倒序，每页最多 50 封，数量旁的 `+` 表示还有下一页。搜索已加载的发件人、收件人、主题和摘要，可以继续搜索更早的邮件。
-- 支持 HTML 阅读和纯文本切换。点附件可下载，工具栏下载按钮保存完整 `.eml`。陌生来源的附件和原文仍可能有风险。
+- Keep `wrangler.local.jsonc` and `local/` on your machine. The demo uses a fixed identity and a separate local bucket. Never deploy this configuration or import private mail into the demo.
+- Production uses `wrangler.jsonc` and `worker/index.ts`. It denies web access if authentication settings are missing and has no sign-in bypass.
+- Press `/` to focus search and use the up and down arrows to switch messages. Select the recipient to see delivery details. Select the star to move a message to Important (重要邮件). On mobile, open the top-left menu to switch domains or folders.
+- The browser stores read status separately for each account and domain. Messages appear newest first, up to 50 per page. A `+` next to a count means more pages are available. Search checks the sender, recipient, subject and preview of loaded messages. Load older messages to extend the search.
+- Switch between HTML and plain text. Select an attachment to download it or use the toolbar to save the entire `.eml` file. Treat unfamiliar attachments and raw messages with caution.
 
-### 邮件图片与隐私
+### Images and privacy
 
-打开本地收件箱里的「图片显示示例 · 云端来信」，蓝色图标是随邮件送达的 CID 图片，纸飞机插图由本地站点模拟远程图片。可以分别试用「显示图片」和「始终显示此发件人的图片」。
+Open the sample message **图片显示示例 · 云端来信**. The blue icon is a CID image embedded in the message. The paper plane simulates a remote image served by the local site. Try **显示图片** (Show images) and **始终显示此发件人的图片** (Always show images from this sender).
 
-| 图片来源或邮件类型 | 行为 |
+| Image or message type | Behavior |
 | --- | --- |
-| MIME 内嵌的 CID 图片或内联 base64 位图 | 支持 PNG、JPEG、GIF、WebP、AVIF 和 BMP，无需外部请求 |
-| 正文里的远程图片 | 默认拦截。点击「显示图片」仅授权当前阅读，切换邮件或在手机上返回列表后失效 |
-| 可信地址发来的正常邮件 | 仅在发件域名通过 DMARC 验证时自动加载。点击「取消自动显示」或在邮箱设置里移除地址以撤销 |
-| 疑似和垃圾邮件 | 每次都需手动加载，即使发件人已受信任或邮件被标为重要 |
-| 未验证的发件人 | 只能单次加载 |
+| Embedded CID images and inline base64 bitmaps | PNG, JPEG, GIF, WebP, AVIF and BMP display without an external request. |
+| Remote images | Blocked by default. **显示图片** grants access for the current view. Switching messages or returning to the list on mobile ends that permission. |
+| Normal mail from a trusted address | Remote images load automatically only when the sender's domain passes DMARC. Select **取消自动显示** or remove the address in settings to revoke trust. |
+| Suspect mail and spam | Remote images always require manual approval, even for trusted senders or messages marked important. |
+| Unverified senders | Only one-time approval is available. |
 
-信任设置按当前浏览器、登录账号和收件域名分别保存，匹配完整的 From 邮箱。该判断假定 Cloudflare 是收件 MX，按照[官方验证说明](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/#authentication-results)，仅采用原始邮件中第一条 Authentication-Results 的 mx.cloudflare.net 结果。DMARC 验证发件域名，无法保证邮件内容安全。
+Trust settings apply to an exact `From` address and are stored separately for each browser, signed-in account and receiving domain. The check assumes Cloudflare handles incoming mail as the MX. It uses only the first `Authentication-Results` header in the original message and requires the result from `mx.cloudflare.net`. See [Cloudflare's authentication guidance](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/#authentication-results). DMARC verifies a domain and cannot guarantee that message content is safe.
 
-HTML 正文在禁用脚本的沙箱中按允许列表重建，保留基础排版、表格及部分行内样式，过滤脚本、外部样式、CSS 背景图及表单。原始排版可能略有不同。远程图片由浏览器直接通过 HTTPS 请求，HTTP 地址会尝试升级为 HTTPS。虽然不发送来源页地址，图片服务方仍可能获知 IP、阅读时间和图片 URL 中的跟踪标识。隐藏或撤销授权无法收回已发出的请求。
+The reader rebuilds HTML using an allowlist in a sandbox with scripts disabled. It preserves basic formatting, tables and some inline styles. It removes scripts, external stylesheets, CSS background images and forms, so the layout may change. The browser requests remote images directly over HTTPS and tries to upgrade HTTP URLs. Even without a referrer, the image host can see your IP address, the time of the request and any tracking IDs in the URL. Hiding images or revoking trust cannot undo requests already sent.
 
-### 模拟来信
+### Simulate delivery
 
-启动本地服务后，可用下列命令从另一个终端调用 [Wrangler 本地收件接口](https://developers.cloudflare.com/email-service/observability/local-development/routing/)。打开 `lumen.studio` 的疑似邮件并刷新，应收到一封主题为 `Test message` 的邮件。
+With the local server running, call [Wrangler's local email endpoint](https://developers.cloudflare.com/email-service/observability/local-development/routing/) from a second terminal. Open Suspect (疑似邮件) under `lumen.studio` and refresh. Look for the subject `Test message`.
 
 ```sh
 node -e "fetch('http://127.0.0.1:8787/cdn-cgi/local/email?from=hi%40sender.example&to=alex%40lumen.studio',{method:'POST',body:'From: hi@sender.example\r\nTo: alex@lumen.studio\r\nMessage-ID: <'+crypto.randomUUID()+'@sender.example>\r\nSubject: Test message\r\nX-Spam-Score: 6\r\n\r\nHello world'}).then(async r=>console.log(r.status,await r.text()))"
 ```
 
-## 用 GitHub Actions 部署到 Cloudflare
+## Deploy with GitHub Actions
 
-[Deploy CloudMail](.github/workflows/deploy.yml) 在推送到 `main` 时执行，也可以在 GitHub 的 Actions → Deploy CloudMail → Run workflow 选择 `main` 手动运行。它用 Node.js 24 安装锁定的依赖，执行类型检查、单元测试和 Astro 构建，最后用项目内的 Wrangler 一起发布 `cf-mail` Worker 和静态资源。
+[Deploy CloudMail](.github/workflows/deploy.yml) runs on pushes to `main`. To run it manually, go to **Actions → Deploy CloudMail → Run workflow** and select `main`. The workflow uses Node.js 24 to install locked dependencies, check types, run unit tests and build the Astro site. It then uses the project's Wrangler version to deploy the `cf-mail` Worker and static assets together.
 
-### 首次部署
+### First deployment
 
-1. 先在 Cloudflare 创建私有 R2 桶 `email`，按下方「配置 R2 保留策略」为每个收件域名配置三条过期规则。为阅读站点的所有路径配置 Access 自托管应用和 Allow 策略，记录团队名与 AUD。
-2. 在 GitHub 仓库的 **Settings → Secrets and variables → Actions → New repository secret** 中填写下表。建议从 Cloudflare 的 [Edit Cloudflare Workers 令牌模板](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) 创建令牌，限定目标账户，允许部署 Worker 和绑定 R2。
-3. 推送到 `main` 或手动运行工作流。**只更新 Secrets 不会触发发布**。工作流默认关闭 workers.dev 和预览链接。首次部署后，在 **Workers & Pages → cf-mail → Settings → Domains & Routes** 添加受 Access 保护的[网页自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)。选择专用主机名，避免与现有网站冲突。
-4. 部署成功后，分别进入各收件域名的 **Email Routing → Routing Rules**，启用收件并核对 MX、TXT 记录。为具体地址或 Catch-all 选择 **Send to a Worker → cf-mail**。已有的启用地址规则优先于 Catch-all。参考 [Cloudflare 路由规则](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/)。
+1. Create a private R2 bucket named `email`. Set up [three expiration rules per receiving domain](#2-configure-r2-retention). Create a self-hosted Access application covering every path on the web inbox hostname, add an Allow policy and record the team name and application AUD.
+2. Add the secrets below in **Settings → Secrets and variables → Actions → New repository secret** in your GitHub repository. Start with Cloudflare's [Edit Cloudflare Workers token template](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). Scope the token to the target account and grant permission to deploy Workers and bind R2.
+3. Push to `main` or start the workflow manually. **Changing secrets alone does not trigger deployment.** The workflow disables `workers.dev` and preview URLs. After the first deployment, go to **Workers & Pages → cf-mail → Settings → Domains & Routes** and add the [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) protected by Access. Use a dedicated hostname to avoid conflicts with existing sites.
+4. For each receiving domain, enable Email Routing, verify the MX and TXT records and open **Email Routing → Routing Rules**. Choose **Send to a Worker → cf-mail** for individual addresses or the catch-all rule. Enabled address-specific rules take precedence over the catch-all. See [Cloudflare routing rules](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/).
 
-| GitHub Secret | 必填 | 内容 |
+| GitHub secret | Required | Value |
 | --- | --- | --- |
-| `CLOUDFLARE_ACCOUNT_ID` | 否 | Wrangler 能自动识别唯一可用账户时可省略。若能访问多个账户或令牌无法列出账户，填写 Worker 所属账户 ID |
-| `CLOUDFLARE_API_TOKEN` | 是 | 用于部署的 API 令牌 |
-| `ACCESS_TEAM` | 是 | 例如 `my-team`，只填团队名 |
-| `ACCESS_AUD` | 是 | 上述 Access 应用的 AUD Tag |
-| `ALLOWED_EMAILS` | 是 | 登录白名单，用英文逗号分隔完整地址 |
+| `CLOUDFLARE_ACCOUNT_ID` | No | Omit if Wrangler can discover exactly one account. Specify the Worker's account ID if several accounts are available or the token cannot list accounts. |
+| `CLOUDFLARE_API_TOKEN` | Yes | API token for deployment |
+| `ACCESS_TEAM` | Yes | Team name only, such as `my-team` |
+| `ACCESS_AUD` | Yes | Application Audience (AUD) Tag for the web inbox's Access application |
+| `ALLOWED_EMAILS` | Yes | Comma-separated list of full email addresses allowed to sign in |
 
-### 日后调整收件范围
+To [find the AUD tag](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/#get-your-aud-tag), go to **Zero Trust → Access controls → Applications**. Select **Edit** for the web inbox application and copy **Application Audience (AUD) Tag** from **Additional settings**.
 
-在 Cloudflare 的 Email Routing 中添加或停用地址或域名的路由即可，无需修改 GitHub Secrets 或重新部署。新域名仍需单独设置三条 R2 生命周期规则，否则邮件不会自动过期。
+### Change which addresses receive mail
 
-打开邮箱或点击「刷新邮件」时，应用从 R2 的顶层前缀获取域名列表。新域名收到第一封邮件后就会出现。停用路由只影响新邮件，只要桶里还有该域名的历史邮件，界面就会保留它。
+Add or disable routing rules in Cloudflare Email Routing. You can do this without changing GitHub secrets or redeploying. Each new domain still needs three R2 lifecycle rules for automatic expiration.
 
-工作流不写 Wrangler 的 `addresses` 和 `routes`，也不修改 MX、Access 策略或 R2 生命周期。它将 `ACCESS_TEAM`、`ACCESS_AUD` 和 `ALLOWED_EMAILS` 作为 Worker Secrets 随版本上传。可选的 `SPAM_SENDERS` 和 `SUSPECT_SENDERS` 可在 Worker 控制台配置，工作流保留这些变量。
+When you open the inbox or select **刷新邮件** (Refresh), CloudMail lists top-level prefixes in R2. A new domain appears after its first message arrives. Disabling routing stops future deliveries through that rule. The domain remains visible as long as it has archived mail.
 
-## 手动部署与 Cloudflare 配置
+The workflow omits Wrangler's `addresses` and `routes` and leaves MX records, Access policies and R2 lifecycle rules under your control. It uploads `ACCESS_TEAM`, `ACCESS_AUD` and `ALLOWED_EMAILS` as Worker secrets with each deployment. You can set `SPAM_SENDERS` and `SUSPECT_SENDERS` in the Worker dashboard. The workflow preserves these optional variables.
 
-使用 GitHub Actions 时，无需在本地创建生产配置或密钥文件。以下步骤也说明 Access、存储和路由的具体配置。
+## Manual deployment and Cloudflare setup
 
-### 1. 规划域名与权限
+If you use GitHub Actions, skip the local production configuration and secrets files. The Access, storage and routing instructions below apply to both deployment methods.
 
-下面以 `mail.example.com` 作为阅读站点，以 `example.com` 作为收件域名。两者可不同。登录 Cloudflare，在 Zero Trust 的 Access 中添加覆盖阅读站点**所有路径**的自托管应用。创建 Allow 策略，指定允许登录的邮箱和身份提供方。记录组织团队名和应用的 AUD。建议使用独立的登录邮箱，避免首次登录的验证码被投递到尚未解锁的收件箱。
+### 1. Choose hostnames and configure access
 
-在本地复制 `wrangler.jsonc` 为 `wrangler.production.jsonc`，取消 `routes` 一行的注释并填入站点域名。保留 `workers_dev: false`、`preview_urls: false` 和 `assets.run_worker_first: true`。替换以下变量。
+This example uses `mail.example.com` for the web inbox and `example.com` for incoming mail. The hostnames can differ. In Cloudflare Zero Trust, add a self-hosted Access application covering **all paths** on the web inbox hostname. Create an Allow policy for the intended users and configure a sign-in provider. Record the team name and application AUD. Use a separate sign-in mailbox so that a one-time code cannot get stuck in the very inbox you are trying to open.
 
-| 参数 | 示例 | 用途 |
+Copy `wrangler.jsonc` to `wrangler.production.jsonc`, uncomment `routes` and set the web hostname. Keep `workers_dev: false`, `preview_urls: false` and `assets.run_worker_first: true`. Set the following variables.
+
+| Variable | Example | Purpose |
 | --- | --- | --- |
-| `ACCESS_TEAM` | `my-team` | 对应 `https://my-team.cloudflareaccess.com`，只填团队名 |
-| `ACCESS_AUD` | 应用的 AUD Tag | 校验令牌的目标应用 |
-| `SPAM_SENDERS` | `junk@example.org,@spam.example` | 可选，按信封发件人或精确域名判为垃圾 |
-| `SUSPECT_SENDERS` | `@review.example` | 可选，按同样的规则判为疑似 |
+| `ACCESS_TEAM` | `my-team` | Team name from `https://my-team.cloudflareaccess.com` |
+| `ACCESS_AUD` | Application AUD tag | Checks that the token was issued for this application |
+| `SPAM_SENDERS` | `junk@example.org,@spam.example` | Optional. Classify an exact envelope sender or sender domain as spam. |
+| `SUSPECT_SENDERS` | `@review.example` | Optional. Use the same matching rules to flag suspect mail. |
 
-在根目录创建被 Git 忽略的 `.secrets.json`，其中 `ALLOWED_EMAILS` 是 Worker 再次校验的邮箱白名单。完整地址不区分大小写，不支持通配符。
+Create `.secrets.json` in the repository root. Git ignores this file. The Worker checks `ALLOWED_EMAILS` after verifying the Access token. Addresses are case-insensitive and must match in full. Wildcards are unsupported.
 
 ```json
 { "ALLOWED_EMAILS": "alice@example.org,bob@example.net" }
 ```
 
-Worker 按 [Cloudflare Access 文档](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) 从固定团队地址读取轮换的公钥，验证 `Cf-Access-Jwt-Assertion` 的 RS256 签名、签发方、AUD、过期时间和可选的生效时间，再检查 email。网页、资源和所有 API 均经过校验。移动邮件还需同源 POST 和自定义请求头。
+Following [Cloudflare Access guidance](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), the Worker fetches rotating public keys from the configured team endpoint. It verifies the RS256 signature, issuer, audience, expiration and optional not-before time of `Cf-Access-Jwt-Assertion`, then checks the email address. These checks cover pages, assets and all API endpoints. Moving a message also requires a same-origin POST with a custom header.
 
-### 2. 配置 R2 保留策略
+### 2. Configure R2 retention
 
 ```sh
 npx wrangler login
@@ -110,22 +116,22 @@ npx wrangler r2 bucket lifecycle list email
 npm run lifecycle -- example.com example.net
 ```
 
-若已有 `email` 桶，跳过创建。保持桶为私有，关闭公开的 r2.dev 和公开自定义域名。最后一行**只生成命令**。检查已有规则后，逐条执行输出的 `lifecycle add` 命令，或在 R2 桶设置的 Object Lifecycle Rules 中添加以下前缀规则。完成后用 `npx wrangler r2 bucket lifecycle list email` 核对。
+Skip the create command if the `email` bucket already exists. Keep the bucket private with public `r2.dev` access and public custom domains disabled. The last command **only prints commands**. Review existing rules, then run each generated `lifecycle add` command or add the prefix rules under **Object Lifecycle Rules** in the bucket settings. Verify the result with `npx wrangler r2 bucket lifecycle list email`.
 
-| 对象键示例 | 保留策略 |
+| Example object key | Retention |
 | --- | --- |
-| `example.com/spam/<id>.eml` | 3 天 |
-| `example.com/suspect/<id>.eml` | 7 天 |
-| `example.com/inbox/<id>.eml` | 90 天 |
-| `example.com/important/<id>.eml` | 不设置到期删除 |
+| `example.com/spam/<id>.eml` | 3 days |
+| `example.com/suspect/<id>.eml` | 7 days |
+| `example.com/inbox/<id>.eml` | 90 days |
+| `example.com/important/<id>.eml` | No expiration rule |
 
-R2 键不带开头的 `/`，前缀末尾保留 `/`。每个收件域名分别配置三条规则。**不要设置覆盖整个桶或整个域名的到期规则**，否则重要邮件也会被删除。检查既有数据和规则的影响范围，避免覆盖其他业务的配置。R2 单桶最多 1000 条规则，删除通常在到期后 24 小时内完成。详见 [R2 生命周期规则](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)。
+Omit the leading `/` from R2 keys and keep the trailing `/` on each prefix. Configure three rules per receiving domain. **A bucket-wide or domain-wide expiration rule would also delete important mail.** Check for overlaps with existing data and rules. R2 supports up to 1,000 rules per bucket. Deletion usually completes within 24 hours after expiration. See [R2 object lifecycles](https://developers.cloudflare.com/r2/buckets/object-lifecycles/).
 
-Worker 不需要 Cron 扫桶。界面根据对象的上传时间和 `shared/mail.ts` 中的天数估算到期时间，并不读取线上规则。**没有配置 R2 生命周期就不会自动删除**。本地模拟也不执行远端生命周期任务。
+R2 handles deletion without a scheduled Worker. The interface estimates expiration from each object's upload time and the retention periods in `shared/mail.ts`. It does not read live rules. **Without R2 lifecycle rules, mail never expires automatically.** The local simulation does not run remote lifecycle tasks.
 
-标记重要会将原始字节和摘要复制到 `important/`，核对大小、ETag 和来源后删除旧对象。取消重要会恢复原分类，原始收件时间不变，保留期从移回时重新计算。跨前缀移动没有事务，遇到复制成功、源删除失败可能短暂出现两份，请从原文件夹重试并刷新。
+Marking a message important copies its original bytes and summary to `important/`. The Worker verifies the size, ETag and source before deleting the old object. Removing the star restores the original category and restarts the retention period while preserving the original receipt time. Moves across prefixes are not atomic. If the copy succeeds and deletion fails, you may see two copies. Retry from the original folder and refresh.
 
-### 3. 部署 Worker 和设置 Email Routing
+### 3. Deploy the Worker and configure Email Routing
 
 ```sh
 npm run build
@@ -133,39 +139,39 @@ npx wrangler deploy -c wrangler.production.jsonc --dry-run
 npx wrangler deploy -c wrangler.production.jsonc --secrets-file .secrets.json
 ```
 
-之后可用 `npx wrangler secret put ALLOWED_EMAILS -c wrangler.production.jsonc` 更新白名单。不要提交生产配置和密钥文件，再次带 `--secrets-file` 部署会重新写入该文件的值。
+To update the allowlist later, run `npx wrangler secret put ALLOWED_EMAILS -c wrangler.production.jsonc`. Keep production configuration and secrets out of Git. Deploying again with `--secrets-file` reapplies the values in that file.
 
-在收件域名上启用 Email Routing，按控制台提示核对 MX、TXT 记录。如果域名已有其他收信服务，先确认 MX 切换的影响。可从以下两种方式中选一种。
+Enable Email Routing for the receiving domain and verify MX and TXT records as prompted. If another provider already handles incoming mail, check how switching MX records will affect delivery. Choose one way to manage the rules.
 
-- **控制台管理**。在 Email Routing 创建指定地址或 Catch-all，动作选择 **Send to a Worker**，目标选择 `cf-mail`。可先用单个测试地址验收。参考 [Email Routing 规则](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/)。
-- **Wrangler 管理**。已启用 Email Routing 后，在生产配置顶层添加 `"addresses": ["hello@example.com"]`，再次部署。根域名全收可用 `"*@example.com"`，子域名使用具体收件地址。部署时会同步由它管理的路由，详见 [Wrangler addresses](https://developers.cloudflare.com/workers/wrangler/configuration/#top-level-only-keys)。
+- **Cloudflare dashboard** — Create an address-specific or catch-all rule in Email Routing. Choose **Send to a Worker** and select `cf-mail`. Start with a single test address if you prefer. See [Email Routing rules](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/).
+- **Wrangler** — After enabling Email Routing, add `"addresses": ["hello@example.com"]` at the top level of the production configuration and redeploy. Use `"*@example.com"` for a catch-all on the root domain and specific addresses for subdomains. Wrangler synchronizes the rules it manages during deployment. See [Wrangler addresses](https://developers.cloudflare.com/workers/wrangler/configuration/#top-level-only-keys).
 
-程序只处理 [Cloudflare 实际传给 email() 的来信](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/)，上游拒收的邮件无法归档。分域依据是 SMTP 信封 `message.to`，不采用邮件正文里的 `To` 头。
+CloudMail can archive only [messages Cloudflare delivers to email()](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/). Messages rejected upstream never reach the Worker. The SMTP envelope recipient `message.to` determines the R2 domain prefix. The message's `To` header has no effect on storage.
 
-### 4. 验收
+### 4. Verify the deployment
 
-1. 用白名单账号和非白名单账号分别访问站点和 `/api/session`，确认只有授权账号能读到会话。
-2. 向已配置的收件地址投递测试邮件，核对 R2 键、正文、附件和原文。可用主题 `[spam] test` 测试疑似分类。
-3. 标记重要后刷新，确认 `important/` 中能读到原文、原分类中不再显示。取消重要，再检查原分类与保留时间。
-4. 为新域名设置三条 R2 规则和 Email Routing，投递一封邮件，点击「刷新邮件」确认能切换到新域名。
+1. Visit the site and `/api/session` with both an allowed and an unlisted account. Only the allowed account should see session data.
+2. Send a test message to a routed address and check the R2 key, body, attachments and original message. Try the subject `[spam] test` to exercise the suspect rule.
+3. Star a message and refresh. Verify that the original is readable in `important/` and gone from the original folder. Remove the star and check the restored category and retention period.
+4. Configure three R2 lifecycle rules and Email Routing for a new domain. Send a message and select **刷新邮件** (Refresh). Verify that the domain is available in the switcher.
 
-## 分类与存储边界
+## Classification and storage
 
-按以下顺序匹配，命中第一条即返回。规则位于 [worker/classify.ts](worker/classify.ts)。
+The first matching rule in [worker/classify.ts](worker/classify.ts) wins.
 
-| 条件 | 分类 |
+| Condition | Folder |
 | --- | --- |
-| 命中 `SPAM_SENDERS` | 垃圾 |
-| 命中 `SUSPECT_SENDERS` | 疑似 |
-| `X-Spam-Flag` 肯定值、`X-Spam-Status` 以 Yes 开头或 `X-Spam-Score ≥ 8` | 垃圾 |
-| `X-Suspected-Spam` 肯定值、评分 ≥ 5 或主题命中可疑关键词 | 疑似 |
-| 其余 | 收件箱 |
+| Sender matches `SPAM_SENDERS` | Spam |
+| Sender matches `SUSPECT_SENDERS` | Suspect |
+| Positive `X-Spam-Flag`, `X-Spam-Status` starting with Yes, or `X-Spam-Score ≥ 8` | Spam |
+| Positive `X-Suspected-Spam`, score ≥ 5, or a suspicious subject keyword | Suspect |
+| Everything else | Inbox |
 
-这些是本应用的启发式规则。自定义邮件头可能缺失或由发件方提供，不能用于身份认证，也不代表 Cloudflare 提供了可信的垃圾评分。建议根据误判情况调整。
+These rules are heuristics. Custom headers can be missing or supplied by the sender. Do not use them for authentication or assume they contain a trusted Cloudflare spam score. Adjust the rules if you see false positives.
 
-每封邮件只存一个 R2 对象，附件保留在原始 MIME 内。列表使用对象自定义元数据和游标分页，不额外维护数据库。只索引本应用写入并带有相应元数据的对象。大于 2 MiB 或解析失败的邮件保留原件，列表使用精简摘要，附件标识可能不完整。打开邮件时浏览器获取完整原文并解析，异常 MIME 仍可下载。
+Each message occupies one R2 object, with attachments inside the original MIME message. Lists use object metadata and cursor pagination without a separate database. Only objects written with CloudMail's metadata appear in the message list. For messages larger than 2 MiB or messages that fail to parse, CloudMail preserves the original and shows a shorter summary. Attachment indicators may be incomplete. The browser fetches and parses the full message when opened. You can download the original even if its MIME structure is malformed.
 
-## 检查
+## Run the tests
 
 ```sh
 npm run check
@@ -174,4 +180,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-端到端测试在 `127.0.0.1:8796` 使用独立的本地 R2 数据。也可设置环境变量 `PLAYWRIGHT_CHANNEL=chrome` 使用本机 Chrome。所有测试使用模拟邮件或本地签名令牌，不需要生产密钥。
+End-to-end tests use isolated local R2 data at `127.0.0.1:8796`. Set `PLAYWRIGHT_CHANNEL=chrome` to use an installed copy of Chrome. Tests use sample mail or locally signed tokens and require no production secrets.
+
+[Back to top](#cloudmail) · [简体中文](README.cn.md)
